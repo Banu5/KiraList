@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { format, formatDistanceToNow, isToday, isYesterday } from 'date-fns'
 import { useStore, other } from '@/store/useStore'
 import { ACTIVITY_KANJI, IMG, NOTICE_KANJI, USERS_META } from '@/lib/constants'
-import { gsap, useGSAP, reducedMotion, ScrollTrigger } from '@/lib/gsap'
+import { gsap, useGSAP, reducedMotion, ScrollTrigger, onArrival } from '@/lib/gsap'
 import { cn } from '@/lib/utils'
 import type { Activity as Act, UserId } from '@/types'
 import { PageHero } from '@/components/kit/PageHero'
@@ -59,6 +59,7 @@ function Journal() {
     if (reducedMotion()) return
     const spine = ref.current!.querySelector('.jr-spine')
     if (spine) gsap.fromTo(spine, { scaleY: 0 }, { scaleY: 1, ease: 'none', transformOrigin: '50% 0%', scrollTrigger: { trigger: ref.current, start: 'top 70%', end: 'bottom 70%', scrub: 0.6 } })
+    ref.current!.querySelectorAll('.jr-entry, .jr-day').forEach(el => { if (onArrival(el)) el.classList.add('jr-seen') })
     ScrollTrigger.batch(ref.current!.querySelectorAll('.jr-entry:not(.jr-seen)'), {
       start: 'top 92%', once: true,
       onEnter: els => {
@@ -161,7 +162,7 @@ function NoticeList() {
   const ref = useRef<HTMLUListElement>(null)
   useGSAP(() => {
     if (reducedMotion() || !ref.current) return
-    gsap.from(ref.current.children, { rotateX: -70, opacity: 0, transformOrigin: '50% 0%', duration: 0.8, stagger: 0.05, ease: 'ink' })
+    gsap.from(ref.current.children, { y: 10, opacity: 0, duration: 0.3, stagger: 0.015, ease: 'ink' })
   }, { scope: ref, dependencies: [onlyUnread] })
 
   return (

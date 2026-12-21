@@ -5,7 +5,7 @@ import { gsap, reducedMotion } from '@/lib/gsap'
 import { PRIORITY, IMG } from '@/lib/constants'
 import { byPriority, byDue, dueLabel, progressOf, isOverdue } from '@/lib/tasks'
 import type { Task } from '@/types'
-import { AvatarStack, EmptyState, InkProgress, PrioritySeal } from '@/components/kit'
+import { AvatarStack, EmptyState, InkProgress, PriorityTag } from '@/components/kit'
 import { useOpenTask, useSeal } from '@/components/tasks/TaskBits'
 
 /** One task at a time, nothing else on the page. Arrow keys move through the queue. */
@@ -52,7 +52,7 @@ export function SingleView({ tasks }: { tasks: Task[] }) {
           </div>
           <div ref={card} className="mt-10">
             <div className="flex items-center gap-3">
-              <PrioritySeal p={t.priority} size={40} showLabel />
+              <PriorityTag p={t.priority} className="text-lg" />
               <span className={isOverdue(t) ? 'font-bold text-blood-400' : 'font-semibold text-bone-300'}>{isOverdue(t) ? 'Overdue · ' : ''}{dueLabel(t.dueDate)}</span>
             </div>
             <h2 className="mt-6 text-[clamp(36px,5vw,60px)] font-bold leading-[1.05] tracking-tight text-bone-50 balance">{t.title}</h2>

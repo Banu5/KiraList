@@ -9,7 +9,7 @@ import { mine, sharedOnly, groupByDue, byPriority, byDue, isOverdue } from '@/li
 import { cn } from '@/lib/utils'
 import type { Priority, Status, Task, UserId } from '@/types'
 import { PageHero } from '@/components/kit/PageHero'
-import { Avatar, EmptyState, PrioritySeal } from '@/components/kit'
+import { Avatar, EmptyState, PriorityTag } from '@/components/kit'
 import { TaskRow } from '@/components/tasks/TaskBits'
 import { KanbanView } from '@/components/views/KanbanView'
 import { TimelineView } from '@/components/views/TimelineView'
@@ -154,7 +154,7 @@ export default function TasksPage({ mode }: { mode: 'mine' | 'shared' }) {
               <div className="flex flex-wrap gap-2">
                 {PRIORITIES.map(p => (
                   <button key={p} onClick={() => f(setPrio)(prio.includes(p) ? prio.filter(x => x !== p) : [...prio, p])} className={cn('flex min-h-[44px] items-center gap-2 rounded-xl border px-3 font-semibold transition-all', prio.includes(p) ? 'border-white/30 bg-white/[0.07]' : 'border-white/10 text-bone-300')}>
-                    <PrioritySeal p={p} size={24} />{PRIORITY[p].label}
+                    <PriorityTag p={p} />
                   </button>
                 ))}
               </div>
@@ -188,7 +188,7 @@ export default function TasksPage({ mode }: { mode: 'mine' | 'shared' }) {
           </div>
         )}
 
-        <div key={view} className="pb-10 pt-2" style={{ animation: 'pop-in 0.5s var(--ease-ink)' }}>
+        <div key={view} className="pb-10 pt-2" style={{ animation: 'page-in 0.16s ease-out' }}>
           {view === 'list' && (
             <div ref={listRef}>
               {groups.length === 0 && <EmptyState title="Nothing matches" body="No task fits these filters. Loosen them, or write a new one." action={<button className="btn btn-primary" onClick={() => openQuickAdd({ scope: mode === 'shared' ? 'shared' : 'personal' })}>Write a task</button>} />}

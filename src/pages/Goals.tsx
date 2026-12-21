@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils'
 import type { Goal, Horizon, Scope } from '@/types'
 import { PageHero } from '@/components/kit/PageHero'
 import { Avatar, EmptyState, InkProgress, Modal, Reveal, SectionTitle } from '@/components/kit'
+import { DateField } from '@/components/kit/DateField'
 
 function GoalCard({ g }: { g: Goal }) {
   const set = useStore(s => s.setGoalProgress)
@@ -75,7 +76,7 @@ function NewGoal({ open, onOpenChange }: { open: boolean; onOpenChange: (v: bool
         <div className="grid gap-4 sm:grid-cols-3">
           <label><span className="label">Target</span><input type="number" min={1} className="field tabular" value={f.target} onChange={e => setF({ ...f, target: Number(e.target.value) })} /></label>
           <label><span className="label">Unit</span><input className="field" value={f.unit} onChange={e => setF({ ...f, unit: e.target.value })} /></label>
-          <label><span className="label">By</span><input type="date" className="field" value={f.due} onChange={e => setF({ ...f, due: e.target.value })} /></label>
+          <div><span className="label">By</span><DateField label="By" value={f.due} onChange={due => setF({ ...f, due })} placeholder="No end date" /></div>
         </div>
         <div className="grid grid-cols-2 gap-2">{(['personal', 'shared'] as Scope[]).map(s => <button type="button" key={s} onClick={() => setF({ ...f, scope: s })} className={cn('min-h-[52px] rounded-xl border font-semibold', f.scope === s ? 'border-white/30 bg-white/[0.07]' : 'border-white/10 text-bone-300')}>{s === 'personal' ? 'My promise' : 'Our promise'}</button>)}</div>
         <div className="flex justify-end gap-3"><button type="button" className="btn btn-ghost" onClick={() => onOpenChange(false)}>Cancel</button><button className="btn btn-primary">Write the promise</button></div>

@@ -21,3 +21,6 @@ export const reducedMotion = () =>
   document.documentElement.dataset.motion === 'reduced' || window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export { gsap, ScrollTrigger, SplitText, Flip, Draggable, useGSAP }
+
+/** True when an element is already on screen as its page opens. Those just appear; only what you scroll to animates in. */
+export const onArrival = (el: Element | null) => !!el && el.getBoundingClientRect().top < window.innerHeight

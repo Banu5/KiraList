@@ -10,6 +10,8 @@ import { cn } from '@/lib/utils'
 import type { Project, Task } from '@/types'
 import { useOpenTask } from '@/components/tasks/TaskBits'
 
+/** Priority stamps in inks dark enough to read on paper */
+const STAMP = { low: { borderColor: '#a39579', color: '#5c5040' }, medium: { borderColor: '#6b5a48', color: '#4a3d30' }, high: { borderColor: '#a8661a', color: '#7a4508' }, fatal: { borderColor: '#b0101f', color: '#9c0e1b' } }
 const W = 2000, H = 1300
 const NOTE_W = 210, CASE_W = 280
 
@@ -135,9 +137,8 @@ export function InvestigationBoard({ tasks }: { tasks: Task[] }) {
     redraw()
     if (!reducedMotion() && !entered.current) {
       entered.current = true
-      gsap.from(els, { y: '-=260', opacity: 0, rotation: () => gsap.utils.random(-25, 25), duration: 1.1, stagger: 0.035, ease: 'bounce.out', clearProps: 'opacity' })
-      gsap.from(zoomEl.current!.querySelectorAll('.ib-pin'), { scale: 0, duration: 0.5, stagger: 0.035, delay: 0.9, ease: 'back.out(4)' })
-      gsap.fromTo(svg.current!.querySelectorAll('path[data-a]'), { drawSVG: '0%' }, { drawSVG: '100%', duration: 1.2, stagger: 0.05, delay: 1.2, ease: 'quill' })
+      gsap.from(els, { y: '-=24', opacity: 0, duration: 0.35, stagger: 0.012, ease: 'ink', clearProps: 'opacity' })
+      gsap.fromTo(svg.current!.querySelectorAll('path[data-a]'), { drawSVG: '0%' }, { drawSVG: '100%', duration: 0.6, stagger: 0.02, delay: 0.2, ease: 'quill' })
     }
     return () => ds.forEach(d => d.kill())
   }, [nodes])
@@ -216,7 +217,7 @@ export function InvestigationBoard({ tasks }: { tasks: Task[] }) {
                   <span className="ib-pin absolute -top-2 left-1/2 h-5 w-5 -translate-x-1/2 rounded-full" style={{ background: 'radial-gradient(circle at 35% 30%, #ffb3b3, #c4162c 55%, #5a0710)', boxShadow: '0 4px 6px rgba(0,0,0,0.6)' }} />
                   <div className="flex items-start justify-between gap-2">
                     <span className="t-type text-sm" style={{ color: over ? '#b0101f' : '#6b5a48' }}>{t.dueDate ? format(new Date(t.dueDate), 'dd.MM') : 'NO DATE'}{over ? ' · LATE' : ''}</span>
-                    <span className="t-jp grid h-8 w-8 shrink-0 place-items-center rounded border-2 text-base" style={{ borderColor: PRIORITY[t.priority].color === '#c9c0ae' ? '#6b5a48' : PRIORITY[t.priority].color, color: t.priority === 'fatal' ? '#b0101f' : '#4a3d30', transform: 'rotate(6deg)' }}>{PRIORITY[t.priority].kanji}</span>
+                    <span className="t-type shrink-0 rounded border-2 px-1.5 text-[15px] leading-snug" style={{ ...STAMP[t.priority], transform: 'rotate(3deg)' }}>{PRIORITY[t.priority].label}</span>
                   </div>
                   <p className="mt-2 text-lg font-semibold leading-snug">{t.title}</p>
                   <div className="mt-3 flex gap-1.5">

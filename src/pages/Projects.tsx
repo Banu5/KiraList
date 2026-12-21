@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import type { Project, UserId } from '@/types'
 import { PageHero } from '@/components/kit/PageHero'
 import { AvatarStack, Avatar, InkProgress, Modal, Reveal, SectionTitle } from '@/components/kit'
+import { DateField } from '@/components/kit/DateField'
 import { useNavigate } from 'react-router-dom'
 
 export function projectStats(p: Project, tasks: ReturnType<typeof useStore.getState>['tasks']) {
@@ -111,7 +112,7 @@ export function ProjectModal({ open, onOpenChange }: { open: boolean; onOpenChan
               <Avatar id={me} size={30} />{shared && <Avatar id={other(me)} size={30} />}<span className="font-semibold">{shared ? `You and ${users[other(me)].name}` : 'Just you'}</span><span className="ml-auto text-sm text-bone-400">{shared ? 'Make personal' : 'Share it'}</span>
             </button>
           </div>
-          <label><span className="label">Deadline</span><input type="date" className="field" value={deadline} onChange={e => setDeadline(e.target.value)} /></label>
+          <div><span className="label">Deadline</span><DateField label="Deadline" value={deadline} onChange={setDeadline} placeholder="No deadline" /></div>
         </div>
         <div className="flex justify-end gap-3 pt-2"><button type="button" className="btn btn-ghost" onClick={() => onOpenChange(false)}>Cancel</button><button className="btn btn-primary">Open project</button></div>
       </form>

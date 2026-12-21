@@ -26,8 +26,20 @@ export function Sidebar() {
     const list = listRef.current
     const target = list?.querySelector<HTMLElement>(`[data-path="${active}"]`)
     if (!list || !target || !hl.current) { gsap.to(hl.current, { opacity: 0 }); return }
-    gsap.to(hl.current, { y: target.offsetTop, height: target.offsetHeight, opacity: 1, duration: 0.7, ease: 'ink' })
+    gsap.to(hl.current, { y: target.offsetTop, height: target.offsetHeight, opacity: 1, duration: 0.35, ease: 'ink' })
   }, [active])
+
+  // the rows move when the window changes size, so the highlight follows them without a glide
+  useEffect(() => {
+    const list = listRef.current
+    if (!list) return
+    const ro = new ResizeObserver(() => {
+      const target = list.querySelector<HTMLElement>('[aria-current="page"]')
+      if (target && hl.current) gsap.set(hl.current, { y: target.offsetTop, height: target.offsetHeight })
+    })
+    ro.observe(list)
+    return () => ro.disconnect()
+  }, [])
 
   useEffect(() => {
     const ctx = gsap.context(() => gsap.fromTo('.sb-item', { x: -24, opacity: 0 }, { x: 0, opacity: 1, stagger: 0.035, duration: 0.8, delay: 0.2, ease: 'ink', clearProps: 'transform,opacity' }), listRef)
@@ -44,7 +56,7 @@ export function Sidebar() {
         <nav ref={listRef} className="no-scrollbar relative flex-1 overflow-y-auto px-3 pb-4 pt-2 xl:px-4" data-lenis-prevent aria-label="Main">
           <div ref={hl} className="pointer-events-none absolute left-3 right-3 top-0 rounded-2xl opacity-0 xl:left-4 xl:right-4" style={{ background: 'linear-gradient(100deg, color-mix(in oklab, var(--accent) 22%, transparent), color-mix(in oklab, var(--accent) 6%, transparent))', boxShadow: 'inset 0 0 0 1px color-mix(in oklab, var(--accent) 30%, transparent)' }} />
           {NAV.map(g => (
-            <div key={g.group} className="mb-3 xl:mb-5">
+            <div key={g.group} className="mb-3 xl:mb-4">
               <p className="sb-item mb-2 hidden px-3 text-xs font-bold text-bone-500 xl:block">{g.group}</p>
               {g.items.map(it => {
                 const isActive = it.to === active
@@ -57,7 +69,7 @@ export function Sidebar() {
                         to={it.to}
                         end={it.to === '/'}
                         data-path={it.to}
-                        className={cn('sb-item group relative flex h-[52px] items-center gap-3.5 rounded-2xl px-3 transition-colors duration-300 justify-center xl:justify-start', isActive ? 'text-bone-50' : 'text-bone-300 hover:text-bone-50')}
+                        className={cn('sb-item group relative flex h-[46px] items-center gap-3.5 rounded-2xl px-3 transition-colors duration-300 justify-center xl:justify-start', isActive ? 'text-bone-50' : 'text-bone-300 hover:text-bone-50')}
                       >
                         <span className="relative grid h-9 w-9 shrink-0 place-items-center">
                           <Icon size={21} strokeWidth={1.8} className="transition-transform duration-500 ease-[var(--ease-snap)] group-hover:-rotate-6 group-hover:scale-110" style={{ color: isActive ? 'var(--accent-soft)' : undefined }} />

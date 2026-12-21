@@ -50,8 +50,8 @@ export function TimelineView({ tasks }: { tasks: Task[] }) {
 
   useGSAP(() => {
     if (reducedMotion() || !ref.current) return
-    gsap.from(ref.current.querySelectorAll('.tl-bar'), { scaleX: 0, transformOrigin: '0% 50%', duration: 1.1, stagger: 0.04, ease: 'ink' })
-    gsap.from(ref.current.querySelector('.tl-today'), { scaleY: 0, transformOrigin: '50% 0%', duration: 1.2, ease: 'quill' })
+    gsap.from(ref.current.querySelectorAll('.tl-bar'), { scaleX: 0, transformOrigin: '0% 50%', duration: 0.4, stagger: 0.015, ease: 'ink' })
+    gsap.from(ref.current.querySelector('.tl-today'), { scaleY: 0, transformOrigin: '50% 0%', duration: 0.4, ease: 'quill' })
   }, { scope: ref, dependencies: [tasks.length] })
 
   if (!dated.length) return <EmptyState title="No dates written" body="Give your tasks deadlines and they will line up here like a story told in order." />

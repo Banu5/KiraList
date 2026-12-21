@@ -1,12 +1,13 @@
-import { LayoutDashboard, NotebookPen, Users, CalendarDays, Network, FolderKanban, Target, Crosshair, ChartSpline, ScrollText, Settings } from 'lucide-react'
+import { LayoutDashboard, NotebookPen, Users, CalendarDays, Columns3, Network, FolderKanban, Target, Crosshair, ChartSpline, ScrollText, Settings } from 'lucide-react'
 
 export const NAV = [
   { group: 'Notebook', items: [
     { to: '/', label: 'Dashboard', icon: LayoutDashboard, kanji: '帳' },
     { to: '/tasks', label: 'My Tasks', icon: NotebookPen, kanji: '記' },
+    { to: '/kanban', label: 'Kanban', icon: Columns3, kanji: '板' },
     { to: '/shared', label: 'Shared Tasks', icon: Users, kanji: '契' },
     { to: '/calendar', label: 'Calendar', icon: CalendarDays, kanji: '暦' },
-    { to: '/boards', label: 'Boards', icon: Network, kanji: '盤' },
+    { to: '/boards', label: 'Investigation', icon: Network, kanji: '盤' },
   ] },
   { group: 'Plans', items: [
     { to: '/projects', label: 'Projects', icon: FolderKanban, kanji: '計' },

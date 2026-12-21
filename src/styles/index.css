@@ -102,8 +102,6 @@ html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
-  scrollbar-color: var(--color-ink-600) var(--color-ink-950);
-  scrollbar-width: thin;
 }
 
 body {
@@ -115,6 +113,8 @@ body {
 }
 
 ::selection { background: var(--accent); color: var(--color-ink-950); }
+/* Setting scrollbar-color in Chrome brings back the wide system bar with arrows, so only browsers without ::-webkit-scrollbar get it */
+@supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: var(--color-ink-600) transparent; } }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--color-ink-600); border-radius: 99px; border: 3px solid var(--color-ink-950); }
@@ -249,8 +249,13 @@ select.field { appearance: none; background-image: url("data:image/svg+xml;utf8,
 @keyframes sheet-out { from { transform: translateX(0); } to { transform: translateX(104%); } }
 @keyframes dialog-in { from { opacity: 0; transform: translate(-50%, -46%) scale(0.96); filter: blur(6px); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); filter: blur(0); } }
 @keyframes dialog-out { from { opacity: 1; transform: translate(-50%, -50%) scale(1); } to { opacity: 0; transform: translate(-50%, -48%) scale(0.98); filter: blur(4px); } }
+/* Changing page: a short fade, opacity only so nothing on the page shifts */
+@keyframes page-in { from { opacity: 0 } to { opacity: 1 } }
+.page-in { animation: page-in 0.16s ease-out; }
 @keyframes pop-in { from { opacity: 0; transform: translateY(-6px) scale(0.97); filter: blur(4px); } to { opacity: 1; transform: none; filter: blur(0); } }
 @keyframes pop-out { from { opacity: 1; } to { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+@keyframes date-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.k-date[data-state="open"] { animation: date-in 0.14s ease-out; }
 .k-overlay[data-state="open"] { animation: overlay-in 0.35s var(--ease-ink); }
 .k-overlay[data-state="closed"] { animation: overlay-out 0.25s ease-in forwards; }
 .k-sheet[data-state="open"] { animation: sheet-in 0.6s var(--ease-ink); }
@@ -292,6 +297,21 @@ select.field { appearance: none; background-image: url("data:image/svg+xml;utf8,
 
 /* Lenis */
 html.lenis, html.lenis body { height: auto; }
+
+/* Calendar status dots: each status has its own color and rhythm. Opacity only, so a full month stays cheap. */
+@layer components {
+  .st-dot { position: relative; display: inline-block; flex: none; width: 10px; height: 10px; margin: 0 2px; border-radius: 50%; background: currentColor; animation: st-todo 3.2s ease-in-out infinite; }
+  .st-dot::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; background: currentColor; opacity: 0.28; }
+  .st-small { width: 8px; height: 8px; margin: 0; }
+  .st-small::after { inset: -2px; }
+  .st-doing { animation-name: st-doing; }
+  .st-review { animation-name: st-review; }
+  .st-late { animation-name: st-late; animation-timing-function: linear; }
+}
+@keyframes st-todo { 0%, 100% { opacity: 1 } 50% { opacity: 0.35 } }
+@keyframes st-doing { 0%, 100% { opacity: 1 } 50% { opacity: 0.12 } }
+@keyframes st-review { 0%, 26%, 52%, 100% { opacity: 1 } 13%, 39% { opacity: 0.12 } }
+@keyframes st-late { 0%, 45%, 100% { opacity: 1 } 55%, 90% { opacity: 0.1 } }
 
 /* Reduced motion: go straight to the result */
 @media (prefers-reduced-motion: reduce) {

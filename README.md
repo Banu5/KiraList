@@ -2,6 +2,8 @@
 
 Write your fate. A private, Death Note inspired notebook for two: personal and shared tasks, calendar, projects, goals, focus mode and analytics.
 
+Live: https://banu5.github.io/KiraList/
+
 ## Run locally
 
 ```

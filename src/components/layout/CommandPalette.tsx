@@ -7,7 +7,7 @@ import { useStore, other } from '@/store/useStore'
 import { useUI } from '@/store/useUI'
 import { FLAT_NAV } from './nav'
 import { mine, sharedOnly, dueLabel } from '@/lib/tasks'
-import { PrioritySeal } from '@/components/kit'
+import { PriorityTag } from '@/components/kit'
 import { useSwitchUser } from './UserMenu'
 
 const item = 'flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 text-base text-bone-200 outline-none data-[selected=true]:bg-white/[0.07] data-[selected=true]:text-bone-50'
@@ -68,7 +68,7 @@ export function CommandPalette() {
               <Command.Group heading="Tasks" className={group}>
                 {visible.slice(0, 40).map(t => (
                   <Command.Item key={t.id} value={`${t.title} ${t.tags.join(' ')} ${t.id}`} className={item} onSelect={() => run(() => nav(`${t.scope === 'shared' ? '/shared' : '/tasks'}?task=${t.id}`))}>
-                    <PrioritySeal p={t.priority} size={24} /><span className="truncate">{t.title}</span><span className="ml-auto shrink-0 text-sm text-bone-500">{dueLabel(t.dueDate)}</span>
+                    <span className="truncate">{t.title}</span><PriorityTag p={t.priority} className="ml-auto" /><span className="shrink-0 text-sm text-bone-500">{dueLabel(t.dueDate)}</span>
                   </Command.Item>
                 ))}
               </Command.Group>

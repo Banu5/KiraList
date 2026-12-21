@@ -8,6 +8,7 @@ import { gsap, useGSAP, SplitText, reducedMotion } from '@/lib/gsap'
 import { IMG, type ImgKey } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 import { Avatar, InkCheck, InkProgress, Reveal, SectionTitle, EmptyState } from '@/components/kit'
+import { DateField } from '@/components/kit/DateField'
 import { TaskRow } from '@/components/tasks/TaskBits'
 import { KanbanView } from '@/components/views/KanbanView'
 import { projectStats } from './Projects'
@@ -37,11 +38,7 @@ export default function ProjectDetail() {
     if (!p || reducedMotion()) return
     const q = gsap.utils.selector(ref)
     const split = new SplitText(q('.pd-title'), { type: 'chars', mask: 'chars' })
-    gsap.timeline({ delay: 0.35 })
-      .from(q('.pd-cover img'), { scale: 1.4, filter: 'blur(14px)', duration: 2, ease: 'ink' })
-      .from(split.chars, { yPercent: 110, stagger: 0.03, duration: 1, ease: 'ink' }, 0.3)
-      .from(q('.pd-seal'), { scale: 3, opacity: 0, rotate: 30, duration: 0.9, ease: 'back.out(1.8)' }, 0.8)
-      .from(q('.pd-meta > *'), { y: 20, opacity: 0, stagger: 0.08, duration: 0.7 }, 0.9)
+    gsap.from(split.chars, { yPercent: 110, stagger: 0.012, duration: 0.45, ease: 'ink' })
     gsap.to(q('.pd-cover img'), { yPercent: 18, ease: 'none', scrollTrigger: { trigger: q('.pd-cover')[0], start: 'top top', end: 'bottom top', scrub: true } })
     gsap.from(q('.ms-dot'), { scale: 0, stagger: 0.1, duration: 0.6, ease: 'back.out(3)', scrollTrigger: { trigger: q('.ms-line')[0], start: 'top 80%', once: true } })
     gsap.from(q('.ms-line'), { scaleX: 0, transformOrigin: 'left', duration: 1.4, ease: 'quill', scrollTrigger: { trigger: q('.ms-line')[0], start: 'top 80%', once: true } })
@@ -120,7 +117,7 @@ export default function ProjectDetail() {
           </div>
           <form className="mt-6 flex max-w-2xl flex-wrap gap-2" onSubmit={e => { e.preventDefault(); if (!ms.title.trim() || !ms.date) return; addMilestone(p.id, ms.title.trim(), new Date(ms.date).toISOString()); setMs({ title: '', date: '' }) }}>
             <input className="field min-w-[200px] flex-1" placeholder="New milestone" value={ms.title} onChange={e => setMs({ ...ms, title: e.target.value })} />
-            <input type="date" className="field w-auto" value={ms.date} onChange={e => setMs({ ...ms, date: e.target.value })} aria-label="Milestone date" />
+            <DateField label="Milestone date" className="w-[200px]" value={ms.date} onChange={date => setMs({ ...ms, date })} />
             <button className="btn"><Plus size={18} />Add</button>
           </form>
         </section>

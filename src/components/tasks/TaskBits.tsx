@@ -5,10 +5,10 @@ import { cn } from '@/lib/utils'
 import { gsap, reducedMotion } from '@/lib/gsap'
 import { useStore } from '@/store/useStore'
 import { useUI } from '@/store/useUI'
-import { COMPLETION_LINES, PRIORITY } from '@/lib/constants'
+import { COMPLETION_LINES } from '@/lib/constants'
 import { dueLabel, isOverdue, isDueToday, trackedMinutes, fmtMins, progressOf } from '@/lib/tasks'
 import type { Task } from '@/types'
-import { AvatarStack, InkCheck, PrioritySeal, ScopeTag } from '@/components/kit'
+import { AvatarStack, InkCheck, PriorityTag, ScopeTag } from '@/components/kit'
 
 export function useOpenTask() {
   const [params, setParams] = useSearchParams()
@@ -59,6 +59,7 @@ function Meta({ task }: { task: Task }) {
   const doneItems = task.subtasks.filter(s => s.done).length + task.checklist.filter(s => s.done).length
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-bone-400">
+      <PriorityTag p={task.priority} />
       {task.dueDate && (
         <span className={cn('font-semibold', over ? 'text-blood-400' : today ? 'text-gold-400' : 'text-bone-300')}>
           {over ? 'Overdue · ' : ''}{dueLabel(task.dueDate)}
@@ -98,7 +99,6 @@ export function TaskRow({ task, showScope = false }: { task: Task; showScope?: b
       <div className="flex shrink-0 items-center gap-3">
         {showScope && <span className="hidden lg:inline-flex"><ScopeTag scope={task.scope} owner={task.owner} /></span>}
         <span className="hidden sm:inline-flex"><AvatarStack ids={task.assignees} size={28} /></span>
-        <span className="transition-transform duration-500 ease-[var(--ease-snap)] group-hover:rotate-[8deg] group-hover:scale-110"><PrioritySeal p={task.priority} size={32} /></span>
       </div>
     </div>
   )
@@ -148,7 +148,6 @@ export function TaskCard({ task, compact = false, className, dragging = false }:
           <p className="text-[17px] font-semibold leading-snug"><StrikeTitle task={task} /></p>
           {!compact && task.description && <p className="mt-1.5 line-clamp-2 text-sm text-bone-400">{task.description}</p>}
         </div>
-        <PrioritySeal p={task.priority} size={30} />
       </div>
       {!compact && items > 0 && (
         <div className="relative mt-4 h-[5px] overflow-hidden rounded-full bg-white/[0.06]">
@@ -159,9 +158,6 @@ export function TaskCard({ task, compact = false, className, dragging = false }:
         <Meta task={task} />
         <AvatarStack ids={task.assignees} size={26} />
       </div>
-      {task.priority === 'fatal' && task.status !== 'done' && (
-        <span className="t-jp pointer-events-none absolute -bottom-6 -right-2 text-[88px] leading-none opacity-[0.06] transition-opacity duration-500 group-hover:opacity-[0.14]" style={{ color: PRIORITY.fatal.color }}>死</span>
-      )}
     </div>
   )
 }

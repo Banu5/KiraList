@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { Camera, Download, Upload, RotateCcw, Trash2, Check } from 'lucide-react'
 import { useStore } from '@/store/useStore'
 import { useUI } from '@/store/useUI'
-import { gsap, useGSAP, reducedMotion } from '@/lib/gsap'
+import { gsap, useGSAP, reducedMotion, onArrival } from '@/lib/gsap'
 import { ACCENTS, IMG, accentFor } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 import { asset, PORTRAIT } from '@/lib/asset'
@@ -15,7 +15,7 @@ import { Sigil, Wordmark } from '@/components/brand/Logo'
 function Block({ n, title, note, children, className }: { n: string; title: string; note?: string; children: ReactNode; className?: string }) {
   const ref = useRef<HTMLElement>(null)
   useGSAP(() => {
-    if (reducedMotion()) return
+    if (reducedMotion() || onArrival(ref.current)) return
     const q = gsap.utils.selector(ref)
     const tl = gsap.timeline({ scrollTrigger: { trigger: ref.current, start: 'top 82%', once: true } })
     tl.from(q('.bl-n'), { xPercent: -60, opacity: 0, duration: 0.9, ease: 'ink' })

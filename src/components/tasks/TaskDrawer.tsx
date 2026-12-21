@@ -4,13 +4,14 @@ import { format, formatDistanceToNow } from 'date-fns'
 import { Play, Pause, Trash2, Crosshair, Paperclip, Send, Plus, X, FileText, Clock, Bell, Repeat, Tag, CalendarClock } from 'lucide-react'
 import { useStore, other } from '@/store/useStore'
 import { useUI } from '@/store/useUI'
-import { CATEGORIES, PRIORITIES, PRIORITY, STATUSES, STATUS, USERS_META } from '@/lib/constants'
+import { CATEGORIES, PRIORITIES, STATUSES, STATUS, USERS_META } from '@/lib/constants'
 import { fmtMins, trackedMinutes, isOverdue } from '@/lib/tasks'
 import { uid } from '@/data/seed'
 import { cn } from '@/lib/utils'
 import { gsap } from '@/lib/gsap'
 import type { Task, UserId } from '@/types'
-import { Avatar, InkCheck, PrioritySeal, Sheet } from '@/components/kit'
+import { Avatar, InkCheck, PriorityTag, Sheet } from '@/components/kit'
+import { DateField } from '@/components/kit/DateField'
 import { useSeal } from './TaskBits'
 
 const toLocal = (iso?: string) => (iso ? format(new Date(iso), "yyyy-MM-dd'T'HH:mm") : '')
@@ -100,7 +101,7 @@ function Body({ task }: { task: Task }) {
             onBlur={() => title.trim() && title !== task.title && update(task.id, { title: title.trim() }, `renamed a task to "${title.trim()}"`)}
             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLTextAreaElement).blur() } }}
             aria-label="Task title"
-            className={cn('w-full resize-none bg-transparent text-[30px] font-bold leading-tight tracking-tight outline-none [field-sizing:content] md:text-[34px]', done ? 'text-bone-400 line-through decoration-[color:var(--accent)] decoration-2' : 'text-bone-50')}
+            className={cn('no-scrollbar w-full resize-none bg-transparent text-[30px] font-bold leading-tight tracking-tight outline-none [field-sizing:content] md:text-[34px]', done ? 'text-bone-400 line-through decoration-[color:var(--accent)] decoration-2' : 'text-bone-50')}
           />
         </div>
         <div className="relative mt-6 flex flex-wrap gap-2.5">
@@ -141,8 +142,8 @@ function Body({ task }: { task: Task }) {
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {PRIORITIES.slice().reverse().map(p => (
               <button key={p} onClick={() => set({ priority: p })}
-                className={cn('flex min-h-[52px] items-center gap-3 rounded-xl border px-3 transition-all duration-300', task.priority === p ? 'border-white/30 bg-white/[0.06]' : 'border-white/10 hover:border-white/25')}>
-                <PrioritySeal p={p} size={30} /><span className="text-left text-sm font-semibold leading-tight" style={{ color: PRIORITY[p].color }}>{PRIORITY[p].label}<span className="block text-xs font-medium text-bone-400">{PRIORITY[p].hint}</span></span>
+                className={cn('flex min-h-[48px] items-center justify-center rounded-xl border px-3 transition-all duration-300', task.priority === p ? 'border-white/30 bg-white/[0.06]' : 'border-white/10 hover:border-white/25')}>
+                <PriorityTag p={p} />
               </button>
             ))}
           </div>
@@ -166,8 +167,8 @@ function Body({ task }: { task: Task }) {
             ))}
           </div>
         </div>
-        <label><span className="label inline-flex items-center gap-2"><CalendarClock size={16} />Start</span><input type="datetime-local" className="field" value={toLocal(task.startDate)} onChange={e => set({ startDate: fromLocal(e.target.value) })} /></label>
-        <label><span className="label inline-flex items-center gap-2"><Clock size={16} />Deadline</span><input type="datetime-local" className="field" value={toLocal(task.dueDate)} onChange={e => set({ dueDate: fromLocal(e.target.value) })} /></label>
+        <div><span className="label inline-flex items-center gap-2"><CalendarClock size={16} />Start</span><DateField label="Start" time value={toLocal(task.startDate)} onChange={v => set({ startDate: fromLocal(v) })} placeholder="No start date" /></div>
+        <div><span className="label inline-flex items-center gap-2"><Clock size={16} />Deadline</span><DateField label="Deadline" time value={toLocal(task.dueDate)} onChange={v => set({ dueDate: fromLocal(v) })} placeholder="No deadline" /></div>
         <label><span className="label">Project</span>
           <select className="field" value={task.projectId ?? ''} onChange={e => set({ projectId: e.target.value || undefined })}>
             <option value="">No project</option>

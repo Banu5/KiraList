@@ -55,11 +55,12 @@ export const USERS_META: Record<UserId, { name: string; color: string; soft: str
 }
 export const SHARED_COLOR = '#ebe4d6'
 
-export const PRIORITY: Record<Priority, { label: string; kanji: string; hint: string; color: string; rank: number }> = {
-  low: { label: 'Whisper', kanji: '静', hint: 'Low priority', color: '#8f8a80', rank: 0 },
-  medium: { label: 'Mark', kanji: '印', hint: 'Medium priority', color: '#c9c0ae', rank: 1 },
-  high: { label: 'Omen', kanji: '急', hint: 'High priority', color: '#e7a54a', rank: 2 },
-  fatal: { label: 'Fatal', kanji: '死', hint: 'Critical priority', color: '#e5384b', rank: 3 },
+/** `fatal` is only the stored key; everywhere in the app it reads Urgent. */
+export const PRIORITY: Record<Priority, { label: string; color: string; rank: number }> = {
+  low: { label: 'Low', color: '#9a958b', rank: 0 },
+  medium: { label: 'Medium', color: '#c9c0ae', rank: 1 },
+  high: { label: 'High', color: '#e7a54a', rank: 2 },
+  fatal: { label: 'Urgent', color: '#f0505f', rank: 3 },
 }
 export const PRIORITIES: Priority[] = ['fatal', 'high', 'medium', 'low']
 
@@ -95,26 +96,12 @@ export const ACHIEVEMENTS: Record<string, { title: string; desc: string; kanji: 
   first_seal: { title: 'The First Name', desc: 'Sealed your first task in the notebook.', kanji: '始', img: 'apple_spot' },
   ten_seals: { title: 'Ten Pages Deep', desc: 'Completed ten tasks.', kanji: '十', img: 'apple_reflect' },
   fifty_seals: { title: 'A Heavy Notebook', desc: 'Completed fifty tasks.', kanji: '冊', img: 'apple_crimson' },
-  fatal_seal: { title: 'Fatal Precision', desc: 'Completed a task marked Fatal.', kanji: '死', img: 'hand_apple' },
+  fatal_seal: { title: 'Under Pressure', desc: 'Completed a task marked Urgent.', kanji: '急', img: 'hand_apple' },
   shared_pact: { title: 'The Pact', desc: 'Completed a shared task together.', kanji: '契', img: 'apple_bitten' },
   deep_focus: { title: 'Deep Focus', desc: 'Finished four focus sessions in one day.', kanji: '集', img: 'candles' },
   early_hand: { title: 'Early Hand', desc: 'Sealed a task before 9 in the morning.', kanji: '暁', img: 'cologne' },
   goal_keeper: { title: 'Promise Kept', desc: 'Completed a goal.', kanji: '誓', img: 'rose_light' },
   streak_3: { title: 'Three Day Ritual', desc: 'Completed tasks three days in a row.', kanji: '続', img: 'feather_swirl' },
-}
-
-export const ROUTE_TITLES: Record<string, { title: string; kanji: string }> = {
-  '/': { title: 'Dashboard', kanji: '帳' },
-  '/tasks': { title: 'My Tasks', kanji: '記' },
-  '/shared': { title: 'Shared Tasks', kanji: '契' },
-  '/calendar': { title: 'Calendar', kanji: '暦' },
-  '/boards': { title: 'Boards', kanji: '盤' },
-  '/projects': { title: 'Projects', kanji: '計' },
-  '/goals': { title: 'Goals', kanji: '誓' },
-  '/focus': { title: 'Focus', kanji: '集' },
-  '/analytics': { title: 'Analytics', kanji: '析' },
-  '/activity': { title: 'Activity', kanji: '跡' },
-  '/settings': { title: 'Settings', kanji: '設' },
 }
 
 export const NOTICE_KANJI: Record<string, string> = { assigned: '託', completed: '封', due: '刻', overdue: '遅', comment: '言', project: '計', goal: '誓', reminder: '鐘', achievement: '賞' }

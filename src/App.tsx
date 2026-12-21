@@ -1,16 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
-import { Route, Routes, useLocation, type Location } from 'react-router-dom'
+import { useEffect, useLayoutEffect, useState } from 'react'
+import { Route, Routes, useLocation } from 'react-router-dom'
 import { useLenis } from 'lenis/react'
 import { useStore } from '@/store/useStore'
-import { ScrollTrigger, reducedMotion } from '@/lib/gsap'
-import { ROUTE_TITLES, accentFor } from '@/lib/constants'
+import { ScrollTrigger } from '@/lib/gsap'
+import { accentFor } from '@/lib/constants'
 import { SmoothScroll } from '@/components/fx/SmoothScroll'
 import { Cursor } from '@/components/fx/Cursor'
 import { InkBurst } from '@/components/fx/InkBurst'
 import { Toasts } from '@/components/fx/Toasts'
 import { AchievementReveal } from '@/components/fx/AchievementReveal'
 import { IntroLoader } from '@/components/fx/IntroLoader'
-import { PageTransition, type TransitionHandle, type Variant } from '@/components/fx/PageTransition'
 import ClickSpark from '@/components/bits/ClickSpark'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { Topbar } from '@/components/layout/Topbar'
@@ -23,6 +22,7 @@ import { FocusTicker } from '@/components/fx/FocusTicker'
 import Login from '@/pages/Login'
 import Dashboard from '@/pages/Dashboard'
 import TasksPage from '@/pages/Tasks'
+import Kanban from '@/pages/Kanban'
 import CalendarPage from '@/pages/Calendar'
 import Boards from '@/pages/Boards'
 import Projects from '@/pages/Projects'
@@ -34,67 +34,57 @@ import ActivityPage from '@/pages/Activity'
 import SettingsPage from '@/pages/Settings'
 import NotFound from '@/pages/NotFound'
 
-const VARIANTS: Variant[] = ['panels', 'ink', 'page']
-const hash = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7)
-
-function TransitionRoutes() {
-  const location = useLocation()
-  const [display, setDisplay] = useState<Location>(location)
-  const pt = useRef<TransitionHandle>(null)
+/** Rendered ahead of the page, so the scroll is back at the top before the page measures itself. */
+function ScrollToTop({ path }: { path: string }) {
   const lenis = useLenis()
+  useLayoutEffect(() => {
+    lenis?.scrollTo(0, { immediate: true, force: true })
+    window.scrollTo(0, 0)
+    const f = requestAnimationFrame(() => ScrollTrigger.refresh())
+    return () => cancelAnimationFrame(f)
+  }, [path])
+  return null
+}
 
-  useEffect(() => {
-    if (location.pathname === display.pathname) { setDisplay(location); return }
-    const reset = () => { lenis?.scrollTo(0, { immediate: true, force: true }); window.scrollTo(0, 0) }
-    if (reducedMotion()) { setDisplay(location); reset(); return }
-    const key = '/' + (location.pathname.split('/')[1] ?? '')
-    const meta = ROUTE_TITLES[key] ?? { title: 'KiraList', kanji: '記' }
-    const v = VARIANTS[hash(key) % VARIANTS.length]
-    let cancelled = false
-    ;(async () => {
-      await pt.current!.cover(v, meta.title, meta.kanji)
-      if (cancelled) return
-      setDisplay(location)
-      reset()
-      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))
-      ScrollTrigger.refresh()
-      await pt.current!.reveal(v)
-    })()
-    return () => { cancelled = true }
-  }, [location])
-
+/** Every page is already in memory, so changing page is immediate: no cover, just a short fade. */
+function PageRoutes() {
+  const { pathname } = useLocation()
   return (
     <>
-      <PageTransition ref={pt} />
-      <Routes location={display}>
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/tasks" element={<TasksPage mode="mine" />} />
-        <Route path="/shared" element={<TasksPage mode="shared" />} />
-        <Route path="/calendar" element={<CalendarPage />} />
-        <Route path="/boards" element={<Boards />} />
-        <Route path="/projects" element={<Projects />} />
-        <Route path="/projects/:id" element={<ProjectDetail />} />
-        <Route path="/goals" element={<Goals />} />
-        <Route path="/focus" element={<Focus />} />
-        <Route path="/analytics" element={<Analytics />} />
-        <Route path="/activity" element={<ActivityPage />} />
-        <Route path="/settings" element={<SettingsPage />} />
-        <Route path="*" element={<NotFound />} />
-      </Routes>
+      <ScrollToTop path={pathname} />
+      <div key={pathname} className="page-in">
+        <Routes>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/tasks" element={<TasksPage mode="mine" />} />
+          <Route path="/kanban" element={<Kanban />} />
+          <Route path="/shared" element={<TasksPage mode="shared" />} />
+          <Route path="/calendar" element={<CalendarPage />} />
+          <Route path="/boards" element={<Boards />} />
+          <Route path="/projects" element={<Projects />} />
+          <Route path="/projects/:id" element={<ProjectDetail />} />
+          <Route path="/goals" element={<Goals />} />
+          <Route path="/focus" element={<Focus />} />
+          <Route path="/analytics" element={<Analytics />} />
+          <Route path="/activity" element={<ActivityPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </div>
     </>
   )
 }
 
 function Shell() {
   usePointerGlow()
-  const home = useLocation().pathname === '/'
+  // these two fill the screen exactly, so they carry no bottom padding on laptops
+  const fitted = ['/', '/kanban'].includes(useLocation().pathname)
   return (
     <div className="relative">
       <Sidebar />
       <div className="app-main min-h-[100dvh]">
         <Topbar />
-        <main id="main" className={home ? 'relative pb-32 md:pb-16 fit:pb-0' : 'relative pb-32 md:pb-16'}>
-          <TransitionRoutes />
+        <main id="main" className={fitted ? 'relative pb-32 md:pb-16 fit:pb-0' : 'relative pb-32 md:pb-16'}>
+          <PageRoutes />
         </main>
       </div>
       <MobileNav />

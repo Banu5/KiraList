@@ -4,28 +4,14 @@ import { cn } from '@/lib/utils'
 
 type Variant = 'wide' | 'split' | 'center'
 
-/** Page openers. Three compositions, each with its own entrance, so no two pages arrive the same way. */
+/** Page openers in three compositions. Everything is there at once; only the title gives a quick rise. */
 export function PageHero({ title, kanji, note, img, children, variant = 'wide', imgClass = 'grade', className }: { title: string; kanji: string; note?: string; img: string; children?: ReactNode; variant?: Variant; imgClass?: string; className?: string }) {
   const ref = useRef<HTMLElement>(null)
   useGSAP(() => {
     if (reducedMotion()) return
     const q = gsap.utils.selector(ref)
     const split = new SplitText(q('.ph-title'), { type: 'chars', mask: 'chars' })
-    const tl = gsap.timeline({ delay: 0.35 })
-    if (variant === 'wide') {
-      tl.fromTo(q('.ph-img'), { clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0 0 0% 0)', duration: 1.4, ease: 'quill' })
-        .from(q('.ph-img img'), { scale: 1.3, duration: 2, ease: 'ink' }, 0)
-        .from(split.chars, { yPercent: 110, stagger: 0.035, duration: 1, ease: 'ink' }, 0.5)
-    } else if (variant === 'split') {
-      tl.fromTo(q('.ph-img'), { clipPath: 'polygon(100% 0, 100% 0, 100% 100%, 100% 100%)' }, { clipPath: 'polygon(14% 0, 100% 0, 100% 100%, 0% 100%)', duration: 1.4, ease: 'quill' })
-        .from(split.chars, { xPercent: -60, opacity: 0, stagger: 0.03, duration: 0.9, ease: 'ink' }, 0.3)
-    } else {
-      tl.from(q('.ph-img'), { scale: 0.6, opacity: 0, filter: 'blur(20px)', duration: 1.6, ease: 'ink' })
-        .from(split.chars, { yPercent: 100, rotate: 10, stagger: { each: 0.03, from: 'center' }, duration: 1, ease: 'ink' }, 0.3)
-    }
-    tl.from(q('.ph-kanji'), { scale: 2, opacity: 0, filter: 'blur(16px)', duration: 1.2, ease: 'ink' }, 0.4)
-      .fromTo(q('.ph-note'), { clipPath: 'inset(-30% 100% -30% 0)' }, { clipPath: 'inset(-30% 0% -30% 0)', duration: 1.1, ease: 'power1.inOut' }, 0.9)
-      .from(q('.ph-extra'), { y: 30, opacity: 0, duration: 0.9 }, 1)
+    gsap.from(split.chars, { yPercent: 100, stagger: 0.012, duration: 0.45, ease: 'ink' })
     gsap.to(q('.ph-img img'), { yPercent: 14, ease: 'none', scrollTrigger: { trigger: ref.current, start: 'top top', end: 'bottom top', scrub: true } })
     gsap.to(q('.ph-kanji'), { yPercent: -30, rotate: -6, ease: 'none', scrollTrigger: { trigger: ref.current, start: 'top top', end: 'bottom top', scrub: true } })
     return () => split.revert()

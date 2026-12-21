@@ -2,7 +2,7 @@ import { forwardRef, useEffect, useRef, type ReactNode, type ElementType, type C
 import { Dialog as D } from 'radix-ui'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { gsap, useGSAP, SplitText, ScrollTrigger, reducedMotion } from '@/lib/gsap'
+import { gsap, useGSAP, SplitText, ScrollTrigger, reducedMotion, onArrival } from '@/lib/gsap'
 import { PRIORITY, STATUS, USERS_META, IMG } from '@/lib/constants'
 import type { Priority, Status, UserId, Scope } from '@/types'
 import { useStore } from '@/store/useStore'
@@ -33,24 +33,12 @@ export function AvatarStack({ ids, size = 30 }: { ids: UserId[]; size?: number }
   )
 }
 
-/* ---------- Priority seal (hanko) ---------- */
-export function PrioritySeal({ p, size = 34, showLabel = false }: { p: Priority; size?: number; showLabel?: boolean }) {
-  const meta = PRIORITY[p]
-  const fatal = p === 'fatal'
+/* ---------- Priority, in plain words ---------- */
+export function PriorityTag({ p, className }: { p: Priority; className?: string }) {
+  const { label, color } = PRIORITY[p]
   return (
-    <span className="inline-flex items-center gap-2" title={meta.hint}>
-      <span
-        className="t-jp relative inline-grid shrink-0 place-items-center rounded-[7px] leading-none"
-        style={{
-          width: size, height: size, fontSize: size * 0.56, color: fatal ? '#fff3f3' : meta.color,
-          background: fatal ? 'radial-gradient(circle at 35% 30%, #e5384b, #860b18)' : 'transparent',
-          border: `1.5px solid ${meta.color}`, transform: 'rotate(-4deg)',
-          boxShadow: fatal ? '0 6px 18px -6px rgba(229,56,75,0.7)' : 'none',
-        }}
-      >
-        {meta.kanji}
-      </span>
-      {showLabel && <span className="text-sm font-semibold" style={{ color: meta.color }}>{meta.label}</span>}
+    <span className={cn('inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold', className)} style={{ color }}>
+      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: color }} aria-hidden />{label}
     </span>
   )
 }
@@ -109,7 +97,7 @@ export function InkCheck({ checked, onChange, size = 30, label }: { checked: boo
 export function InkProgress({ value, className, color = 'var(--accent)', height = 8 }: { value: number; className?: string; color?: string; height?: number }) {
   const ref = useRef<HTMLDivElement>(null)
   useGSAP(() => {
-    gsap.fromTo(ref.current, { scaleX: 0 }, { scaleX: Math.max(0, Math.min(1, value)), duration: 1.4, ease: 'ink', scrollTrigger: { trigger: ref.current, start: 'top 95%' } })
+    gsap.fromTo(ref.current, { scaleX: 0 }, { scaleX: Math.max(0, Math.min(1, value)), duration: 0.7, ease: 'ink', scrollTrigger: { trigger: ref.current, start: 'top 95%' } })
   }, { dependencies: [value] })
   return (
     <div className={cn('relative w-full overflow-hidden rounded-full bg-white/[0.06]', className)} style={{ height }}>
@@ -124,7 +112,7 @@ export function Reveal({ children, kind = 'rise', className, delay = 0, as: As =
   const ref = useRef<HTMLElement>(null)
   useGSAP(() => {
     const el = ref.current!
-    if (reducedMotion()) return
+    if (reducedMotion() || onArrival(el)) return
     const st = { trigger: el, start, once: true }
     const base = { delay, scrollTrigger: st }
     if (kind === 'rise') gsap.from(el, { y: 60, opacity: 0, duration: 1.1, ...base })
@@ -141,7 +129,7 @@ export function Reveal({ children, kind = 'rise', className, delay = 0, as: As =
 export function SectionTitle({ title, kanji, note, className, align = 'left' }: { title: string; kanji?: string; note?: string; className?: string; align?: 'left' | 'center' }) {
   const ref = useRef<HTMLDivElement>(null)
   useGSAP(() => {
-    if (reducedMotion()) return
+    if (reducedMotion() || onArrival(ref.current)) return
     const h = ref.current!.querySelector('h2')!
     const split = new SplitText(h, { type: 'words,chars', mask: 'words' })
     const tl = gsap.timeline({ scrollTrigger: { trigger: ref.current, start: 'top 85%', once: true } })

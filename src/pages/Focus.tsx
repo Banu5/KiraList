@@ -48,11 +48,7 @@ export default function Focus() {
   useGSAP(() => {
     if (reducedMotion()) return
     const q = gsap.utils.selector(root)
-    gsap.timeline({ delay: 0.4 })
-      .from(q('.fc-bg'), { scale: 1.3, opacity: 0, duration: 2.4, ease: 'ink' })
-      .from(q('.fc-ring'), { rotate: -120, scale: 0.7, opacity: 0, duration: 1.6, ease: 'ink' }, 0.2)
-      .from(q('.fc-time'), { y: 40, opacity: 0, filter: 'blur(14px)', duration: 1.2, clearProps: 'filter' }, 0.5)
-      .from(q('.fc-ui > *'), { y: 24, opacity: 0, stagger: 0.08, duration: 0.8 }, 0.8)
+    gsap.from(q('.fc-ring'), { rotate: -40, duration: 0.6, ease: 'ink' })
   }, { scope: root })
 
   // breathing glow while running

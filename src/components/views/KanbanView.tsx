@@ -1,77 +1,63 @@
-import { useRef, useState } from 'react'
-import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent, pointerWithin, rectIntersection, type CollisionDetection } from '@dnd-kit/core'
+import { useState } from 'react'
+import { DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent, pointerWithin, rectIntersection, type CollisionDetection } from '@dnd-kit/core'
 import { Plus } from 'lucide-react'
 import { useStore } from '@/store/useStore'
 import { useUI } from '@/store/useUI'
 import { STATUS, STATUSES } from '@/lib/constants'
 import { byPriority } from '@/lib/tasks'
 import { cn } from '@/lib/utils'
-import { gsap, useGSAP, reducedMotion } from '@/lib/gsap'
 import type { Status, Task } from '@/types'
 import { TaskCard, useSeal } from '@/components/tasks/TaskBits'
 
 function Draggable({ task }: { task: Task }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: task.id, data: { task } })
   return (
-    <div ref={setNodeRef} {...attributes} {...listeners} className={cn('kb-card touch-none transition-opacity duration-200', isDragging && 'opacity-25')}>
+    <div ref={setNodeRef} {...attributes} {...listeners} className={cn('touch-manipulation select-none transition-opacity duration-200', isDragging && 'opacity-25')}>
       <TaskCard task={task} />
     </div>
   )
 }
 
-function Column({ status, tasks, scope }: { status: Status; tasks: Task[]; scope: 'personal' | 'shared' }) {
+function Column({ status, tasks, scope, fill }: { status: Status; tasks: Task[]; scope: 'personal' | 'shared'; fill: boolean }) {
   const { setNodeRef, isOver } = useDroppable({ id: status })
   const openQuickAdd = useUI(s => s.openQuickAdd)
   const m = STATUS[status]
   return (
-    <div className="flex w-[86vw] shrink-0 snap-start flex-col sm:w-[340px] xl:w-auto xl:min-w-0 xl:flex-1">
+    <section aria-label={`${m.label}, ${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'}`} className={cn('flex w-[86vw] shrink-0 snap-start flex-col sm:w-[340px] xl:w-auto xl:min-w-0 xl:flex-1', fill && 'fit:min-h-0 fit:w-auto fit:min-w-[200px] fit:flex-1')}>
       <div className="mb-3 flex items-center gap-3 px-1">
-        <span className={cn('t-jp grid h-11 w-11 place-items-center rounded-xl border text-xl', status === 'done' ? 'border-[color:var(--accent)] text-[color:var(--accent-soft)]' : 'border-white/15 text-bone-200')} style={{ transform: 'rotate(-4deg)' }}>{m.kanji}</span>
-        <div className="min-w-0">
-          <p className="text-lg font-bold text-bone-50">{m.label}</p>
-          <p className="t-hand -mt-1 text-xl text-bone-400">{m.note}</p>
-        </div>
-        <span className="ml-auto grid h-9 min-w-9 place-items-center rounded-full bg-white/[0.06] px-2 font-bold tabular text-bone-200">{tasks.length}</span>
+        <h2 className="text-lg font-bold text-bone-50">{m.label}</h2>
+        <span className="grid h-8 min-w-8 place-items-center rounded-full px-2 text-base font-bold tabular" style={status === 'done' ? { background: 'color-mix(in oklab, var(--accent) 20%, transparent)', color: 'var(--accent-soft)' } : { background: 'rgba(235,228,214,0.07)', color: 'var(--color-bone-200)' }}>{tasks.length}</span>
       </div>
       <div
         ref={setNodeRef}
-        className={cn('kb-col relative flex min-h-[420px] flex-1 flex-col gap-3 rounded-[22px] border p-3 transition-all duration-300', isOver ? 'border-dashed border-[color:var(--accent)] bg-[color:var(--accent)]/[0.06]' : 'border-white/[0.06] bg-ink-900/40')}
+        className={cn('relative flex min-h-[420px] flex-1 flex-col rounded-[22px] border transition-colors duration-200', fill && 'fit:min-h-0', isOver ? 'border-dashed border-[color:var(--accent)] bg-[color:var(--accent)]/[0.06]' : 'border-white/[0.06] bg-ink-900/40')}
       >
-        {isOver && <div className="pointer-events-none absolute inset-0 rounded-[22px]" style={{ boxShadow: 'inset 0 0 60px -20px var(--accent)' }} />}
-        {tasks.map(t => <Draggable key={t.id} task={t} />)}
-        {tasks.length === 0 && <p className="t-hand grid flex-1 place-items-center py-10 text-center text-3xl text-bone-500">{isOver ? 'Let it fall here' : 'empty'}</p>}
+        <div className={cn('flex flex-1 flex-col gap-3 p-3', fill && 'min-h-0 fit:overflow-y-auto')} {...(fill ? { 'data-lenis-prevent': true } : {})}>
+          {tasks.map(t => <Draggable key={t.id} task={t} />)}
+          {tasks.length === 0 && <p className="grid flex-1 place-items-center py-10 text-center text-base font-medium text-bone-500">{isOver ? 'Drop it here' : 'No tasks'}</p>}
+        </div>
         {status !== 'done' && (
-          <button onClick={() => openQuickAdd({ scope, status })} className="mt-auto flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-dashed border-white/10 text-base font-semibold text-bone-400 transition-colors hover:border-white/25 hover:text-bone-100">
-            <Plus size={18} />Add to {m.label.toLowerCase()}
+          <button onClick={() => openQuickAdd({ scope, status })} aria-label={`Add a task to ${m.label}`} className="m-3 mt-0 flex min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-xl border border-dashed border-white/10 text-base font-semibold text-bone-400 transition-colors hover:border-white/25 hover:text-bone-100">
+            <Plus size={18} />Add a task
           </button>
         )}
+        {status === 'done' && fill && <p className="m-3 mt-0 grid min-h-[46px] shrink-0 place-items-center text-base text-bone-500">Cards leave after 7 days</p>}
       </div>
-    </div>
+    </section>
   )
 }
 
 const collide: CollisionDetection = args => { const p = pointerWithin(args); return p.length ? p : rectIntersection(args) }
 
-export function KanbanView({ tasks, scope = 'personal' }: { tasks: Task[]; scope?: 'personal' | 'shared' }) {
+/** `fill` makes the board exactly as tall as its container on laptops, with each column scrolling on its own. */
+export function KanbanView({ tasks, scope = 'personal', fill = false }: { tasks: Task[]; scope?: 'personal' | 'shared'; fill?: boolean }) {
   const update = useStore(s => s.updateTask)
   const seal = useSeal()
   const [active, setActive] = useState<Task | null>(null)
-  const ref = useRef<HTMLDivElement>(null)
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }), useSensor(KeyboardSensor))
-  const last = useRef({ x: 0, y: 0 })
+  // on touch a card is picked up with a short hold, so swiping still scrolls
+  const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 8 } }), useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }), useSensor(KeyboardSensor))
 
-  useGSAP(() => {
-    if (reducedMotion()) return
-    gsap.from(ref.current!.querySelectorAll('.kb-col'), { y: 50, opacity: 0, stagger: 0.08, duration: 0.9, ease: 'ink' })
-    gsap.from(ref.current!.querySelectorAll('.kb-card'), { y: 30, opacity: 0, rotate: () => gsap.utils.random(-3, 3), stagger: 0.03, duration: 0.8, delay: 0.2, ease: 'ink' })
-  }, { scope: ref })
-
-  const onStart = (e: DragStartEvent) => {
-    setActive((e.active.data.current as { task: Task }).task)
-    const move = (ev: PointerEvent) => { last.current = { x: ev.clientX, y: ev.clientY } }
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', () => window.removeEventListener('pointermove', move), { once: true })
-  }
+  const onStart = (e: DragStartEvent) => setActive((e.active.data.current as { task: Task }).task)
   const onEnd = (e: DragEndEvent) => {
     const t = active
     setActive(null)
@@ -79,18 +65,18 @@ export function KanbanView({ tasks, scope = 'personal' }: { tasks: Task[]; scope
     const to = e.over.id as Status
     if (to === t.status) return
     if (to === 'done') {
-      const fake = { getBoundingClientRect: () => ({ left: last.current.x, top: last.current.y, width: 0, height: 0 }) } as HTMLElement
-      seal(t, true, fake)
+      const r = e.active.rect.current.translated ?? e.over.rect
+      seal(t, true, { getBoundingClientRect: () => r } as unknown as HTMLElement)
     } else update(t.id, { status: to, ...(t.status === 'done' ? { completedAt: undefined, completedBy: undefined } : {}) }, `moved "${t.title}" to ${STATUS[to].label}`)
   }
 
   return (
     <DndContext sensors={sensors} collisionDetection={collide} onDragStart={onStart} onDragEnd={onEnd} onDragCancel={() => setActive(null)}>
-      <div ref={ref} className="-mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-6 md:-mx-10 md:px-10 xl:snap-none xl:gap-5 xl:overflow-visible" data-lenis-prevent-touch>
-        {STATUSES.map(s => <Column key={s} status={s} scope={scope} tasks={tasks.filter(t => t.status === s).sort(byPriority)} />)}
+      <div className={cn('flex gap-4 overflow-x-auto pb-6', !active && 'snap-x snap-mandatory', fill ? '-mx-4 scroll-px-4 px-4 md:-mx-8 md:scroll-px-8 md:px-8 fit:mx-0 fit:h-full fit:snap-none fit:gap-3 fit:px-0 fit:pb-0 xl:gap-4' : '-mx-5 scroll-px-5 px-5 md:-mx-10 md:scroll-px-10 md:px-10 xl:snap-none xl:gap-5 xl:overflow-visible')} data-lenis-prevent-touch>
+        {STATUSES.map(s => <Column key={s} status={s} scope={scope} fill={fill} tasks={tasks.filter(t => t.status === s).sort(byPriority)} />)}
       </div>
-      <DragOverlay dropAnimation={{ duration: 380, easing: 'cubic-bezier(0.22,1,0.36,1)' }}>
-        {active && <div className="w-[320px] rotate-[3deg] scale-[1.04]"><TaskCard task={active} dragging /></div>}
+      <DragOverlay dropAnimation={{ duration: 220, easing: 'cubic-bezier(0.22,1,0.36,1)' }}>
+        {active && <div className="rotate-[2deg]"><TaskCard task={active} dragging /></div>}
       </DragOverlay>
     </DndContext>
   )

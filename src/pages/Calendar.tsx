@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react'
 import { addDays, format, isToday, isTomorrow } from 'date-fns'
 import { useStore } from '@/store/useStore'
-import { IMG, USERS_META, PRIORITY } from '@/lib/constants'
+import { IMG, USERS_META } from '@/lib/constants'
 import { mine, sharedOnly } from '@/lib/tasks'
 import { cn } from '@/lib/utils'
 import { PageHero } from '@/components/kit/PageHero'
 import { Reveal, SectionTitle } from '@/components/kit'
 import { CalendarView, expand } from '@/components/views/CalendarView'
 import { useOpenTask } from '@/components/tasks/TaskBits'
+import { StatusDot, signalOf } from '@/components/tasks/StatusDot'
 
 export default function CalendarPage() {
   const me = useStore(s => s.currentUser)!
@@ -31,7 +32,7 @@ export default function CalendarPage() {
       <PageHero variant="center" title="Calendar" kanji="暦" note="every hour has a name" img={IMG.tokyo_alley} imgClass="grade-warm">
         <div className="flex justify-center gap-2" role="tablist" aria-label="Whose calendar">
           {(['all', 'mine', 'shared'] as const).map(s => (
-            <button key={s} role="tab" aria-selected={scope === s} onClick={() => setScope(s)} className={cn('btn', scope === s && 'btn-primary')}>{s === 'all' ? 'Everything' : s === 'mine' ? 'Only mine' : 'Shared'}</button>
+            <button key={s} role="tab" aria-selected={scope === s} onClick={() => setScope(s)} className={cn('btn whitespace-nowrap max-sm:px-4', scope === s && 'btn-primary')}>{s === 'all' ? 'Everything' : s === 'mine' ? 'Only mine' : 'Shared'}</button>
           ))}
         </div>
       </PageHero>
@@ -58,9 +59,10 @@ export default function CalendarPage() {
           <div>
             <SectionTitle title="Deadlines" kanji="刻" />
             <ul className="mt-6 space-y-1">
+              {deadlines.length === 0 && <li className="text-bone-400">Nothing due in the next ten days.</li>}
               {deadlines.map(t => (
                 <li key={t.id}><button onClick={() => open(t.id)} className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left hover:bg-white/[0.04]">
-                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: PRIORITY[t.priority].color }} />
+                  <StatusDot s={signalOf(t)} />
                   <span className="min-w-0 flex-1 truncate font-semibold text-bone-100">{t.title}</span>
                   <span className="shrink-0 text-sm text-bone-400">{when(t.dueDate!)}</span>
                 </button></li>

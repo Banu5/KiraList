@@ -10,7 +10,7 @@ import { IMG, USERS_META } from '@/lib/constants'
 import { mine, isOverdue, isDueToday, greeting, byPriority, byDue, dueLabel, fmtMins } from '@/lib/tasks'
 import { cn } from '@/lib/utils'
 import type { Task } from '@/types'
-import { Avatar, InkCheck, InkProgress, PrioritySeal } from '@/components/kit'
+import { Avatar, InkCheck, InkProgress, PriorityTag } from '@/components/kit'
 import { useOpenTask, useSeal } from '@/components/tasks/TaskBits'
 import { durFor, fmtClock } from '@/components/fx/FocusTicker'
 
@@ -93,12 +93,14 @@ function MiniTask({ task, late = false, showDue = false }: { task: Task; late?: 
       <InkCheck checked={done} size={26} label={`Complete ${task.title}`} onChange={(v, el) => seal(task, v, el)} />
       <div className="min-w-0 flex-1">
         <p className={cn('truncate text-base font-semibold leading-snug', done ? 'text-bone-500 line-through decoration-[color:var(--accent)]' : 'text-bone-50')}>{task.title}</p>
-        {meta && <p className={cn('truncate text-sm font-medium', late ? 'text-blood-400' : 'text-bone-400')}>{meta}</p>}
+        <p className="flex min-w-0 items-center gap-2 text-sm font-medium">
+          <PriorityTag p={task.priority} />
+          {meta && <span className={cn('truncate', late ? 'text-blood-400' : 'text-bone-400')}>{meta}</span>}
+        </p>
       </div>
       {task.scope === 'shared' && (task.assignees.length === 1
         ? <Avatar id={task.assignees[0]} size={24} />
         : <span className="t-jp shrink-0 text-lg leading-none text-gold-400" title="Shared by both of you">契</span>)}
-      <PrioritySeal p={task.priority} size={24} />
     </div>
   )
 }
@@ -464,9 +466,8 @@ export default function Dashboard() {
   useGSAP(() => {
     if (reducedMotion()) return
     const q = gsap.utils.selector(root)
-    gsap.fromTo(q('.dh-in'), { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, stagger: 0.05, ease: 'ink', delay: 0.1, clearProps: 'transform,opacity' })
-    gsap.fromTo(q('.dw'), { y: 26, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, stagger: 0.07, ease: 'ink', delay: 0.2, clearProps: 'transform,opacity' })
-    gsap.fromTo(q('.dash-art'), { scale: 1.12, opacity: 0 }, { scale: 1, opacity: 1, duration: 2, ease: 'ink' })
+    gsap.fromTo(q('.dh-in'), { y: 8, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, stagger: 0.015, ease: 'ink', clearProps: 'transform,opacity' })
+    gsap.fromTo(q('.dw'), { y: 12, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, stagger: 0.02, ease: 'ink', clearProps: 'transform,opacity' })
   }, { scope: root })
 
   return (

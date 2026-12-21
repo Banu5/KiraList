@@ -7,8 +7,10 @@ import { gsap, reducedMotion } from '@/lib/gsap'
 import { PRIORITY, USERS_META } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 import type { CalEvent, Task, Scope, Recurrence } from '@/types'
-import { Modal, PrioritySeal } from '@/components/kit'
+import { Modal } from '@/components/kit'
+import { DateField } from '@/components/kit/DateField'
 import { useOpenTask } from '@/components/tasks/TaskBits'
+import { SIGNAL, StatusDot, StatusLegend, signalOf } from '@/components/tasks/StatusDot'
 
 type Mode = 'month' | 'week' | 'day'
 export type Occ = CalEvent & { occ: string }
@@ -48,6 +50,12 @@ export function EventModal({ open, onOpenChange, initial }: { open: boolean; onO
     setBad(false)
   }, [open])
   const editing = !!initial?.id
+  // moving the start carries the end along, so the event keeps its length
+  const moveStart = (v: string) => {
+    const s = v.length === 10 ? `${v}T${f.start.slice(11)}` : v
+    const length = Math.max(0, +new Date(f.end) - +new Date(f.start))
+    setF({ ...f, start: s, end: loc(new Date(+new Date(s) + length).toISOString()) })
+  }
   const submit = (ev: React.FormEvent) => {
     ev.preventDefault()
     if (!f.title.trim()) { setBad(true); return }
@@ -64,8 +72,8 @@ export function EventModal({ open, onOpenChange, initial }: { open: boolean; onO
       <form onSubmit={submit} className="mt-6 space-y-5">
         <label className="block"><span className="label">Title</span><input autoFocus className="field text-lg" aria-invalid={bad} value={f.title} onChange={e => { setF({ ...f, title: e.target.value }); setBad(false) }} placeholder="Dinner, meeting, a quiet walk" />{bad && <span className="mt-1 block text-sm font-semibold text-blood-300">Give the event a name.</span>}</label>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label><span className="label">Starts</span><input type="datetime-local" className="field" value={f.start} onChange={e => setF({ ...f, start: e.target.value })} /></label>
-          <label><span className="label">Ends</span><input type="datetime-local" className="field" value={f.end} onChange={e => setF({ ...f, end: e.target.value })} disabled={f.allDay} /></label>
+          <div className={cn(f.allDay && 'sm:col-span-2')}><span className="label">{f.allDay ? 'Day' : 'Starts'}</span><DateField label={f.allDay ? 'Day' : 'Starts'} time={!f.allDay} needsTime clearable={false} value={f.start} onChange={moveStart} /></div>
+          {!f.allDay && <div><span className="label">Ends</span><DateField label="Ends" time needsTime clearable={false} min={f.start} value={f.end} onChange={v => setF({ ...f, end: v })} /></div>}
         </div>
         <label className="flex min-h-[48px] cursor-pointer items-center gap-3 rounded-xl border border-white/10 px-4"><input type="checkbox" className="h-5 w-5 accent-[color:var(--accent)]" checked={f.allDay} onChange={e => setF({ ...f, allDay: e.target.checked })} /><span className="font-semibold">All day</span></label>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -104,6 +112,20 @@ function EventDetail({ e, onEdit }: { e: Occ; onEdit: () => void }) {
   )
 }
 
+/* ---------- A task on the calendar: color and blink say where it stands ---------- */
+function TaskChip({ t }: { t: Task }) {
+  const openTask = useOpenTask()
+  const sig = signalOf(t)
+  const { color, label } = SIGNAL[sig]
+  return (
+    <button draggable onDragStart={e => e.dataTransfer.setData('text/task', t.id)} onClick={e => { e.stopPropagation(); openTask(t.id) }}
+      className={cn('cv-item flex min-h-[30px] w-full items-center gap-2 overflow-hidden rounded-lg border px-2 text-left text-[15px] font-semibold text-bone-50 transition-[filter,translate] duration-200 hover:-translate-y-px hover:brightness-125', sig === 'done' && 'opacity-55')}
+      style={{ borderColor: `${color}55`, background: `${color}18` }} title={`${t.title}. ${label}, ${PRIORITY[t.priority].label} priority`}>
+      <StatusDot s={sig} /><span className={cn('truncate', sig === 'done' && 'line-through')}>{t.title}</span><span className="sr-only">, {label}</span>
+    </button>
+  )
+}
+
 /* ---------- The calendar ---------- */
 export function CalendarView({ tasks, withEvents = true, initialMode = 'month' }: { tasks: Task[]; withEvents?: boolean; initialMode?: Mode }) {
   const me = useStore(s => s.currentUser)!
@@ -129,14 +151,18 @@ export function CalendarView({ tasks, withEvents = true, initialMode = 'month' }
   const dated = tasks.filter(t => t.dueDate)
   const days = eachDayOfInterval({ start: range.from, end: range.to })
 
+  const shownAt = useRef('')
   const step = (d: 1 | -1) => {
     dir.current = d
     setCursor(c => mode === 'month' ? (d > 0 ? addMonths(c, 1) : subMonths(c, 1)) : mode === 'week' ? (d > 0 ? addWeeks(c, 1) : subWeeks(c, 1)) : (d > 0 ? addDays(c, 1) : subDays(c, 1)))
   }
   useEffect(() => {
-    if (reducedMotion() || !body.current) return
-    gsap.fromTo(body.current, { x: dir.current * 60, opacity: 0, filter: 'blur(6px)' }, { x: 0, opacity: 1, filter: 'blur(0px)', duration: 0.6, ease: 'ink' })
-    gsap.fromTo(body.current.querySelectorAll('.cv-item'), { scale: 0.85, opacity: 0 }, { scale: 1, opacity: 1, stagger: 0.012, duration: 0.45, delay: 0.1 })
+    // slides only when you step to another month, week or day; the first view is simply there
+    if (reducedMotion() || !body.current || shownAt.current === `${mode}${+cursor}`) return
+    const first = !shownAt.current
+    shownAt.current = `${mode}${+cursor}`
+    if (first) return
+    gsap.fromTo(body.current, { x: dir.current * 24, opacity: 0 }, { x: 0, opacity: 1, duration: 0.25, ease: 'ink' })
   }, [cursor, mode])
 
   const title = mode === 'month' ? format(cursor, 'MMMM yyyy') : mode === 'week' ? `${format(range.from, 'd MMM')} to ${format(range.to, 'd MMM yyyy')}` : format(cursor, 'EEEE, d MMMM')
@@ -150,13 +176,6 @@ export function CalendarView({ tasks, withEvents = true, initialMode = 'month' }
     update(id, { dueDate: next.toISOString() }, `moved "${t.title}" to ${format(next, 'd MMM')}`)
   }
 
-  const TaskChip = ({ t, compact = false }: { t: Task; compact?: boolean }) => (
-    <button draggable onDragStart={e => e.dataTransfer.setData('text/task', t.id)} onClick={e => { e.stopPropagation(); openTask(t.id) }}
-      className={cn('cv-item flex w-full items-center gap-1.5 truncate rounded-lg border px-2 text-left text-[15px] font-semibold transition-all hover:-translate-y-px hover:brightness-125', compact ? 'min-h-[28px]' : 'min-h-[34px]', t.status === 'done' && 'opacity-50 line-through')}
-      style={{ borderColor: `${PRIORITY[t.priority].color}55`, background: `${PRIORITY[t.priority].color}18`, color: '#f4efe5' }} title={t.title}>
-      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: PRIORITY[t.priority].color }} /><span className="truncate">{t.title}</span>
-    </button>
-  )
   const EventChip = ({ e }: { e: Occ }) => (
     <button onClick={ev => { ev.stopPropagation(); setDetail(e) }} className="cv-item flex min-h-[28px] w-full items-center gap-1.5 truncate rounded-lg px-2 text-left text-[15px] font-semibold text-ink-950 transition-all hover:-translate-y-px hover:brightness-110" style={{ background: evColor(e) }} title={e.title}>
       {!e.allDay && <span className="shrink-0 font-mono text-[15px] opacity-70">{format(new Date(e.start), 'HH:mm')}</span>}<span className="truncate">{e.title}</span>
@@ -175,10 +194,10 @@ export function CalendarView({ tasks, withEvents = true, initialMode = 'month' }
           <button className="btn ml-1" onClick={() => { dir.current = 0; setCursor(new Date()) }}>Today</button>
         </div>
         <h3 className="t-gothic min-w-0 text-4xl text-bone-50 md:text-5xl">{title}</h3>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="flex w-full items-center justify-between gap-2 sm:ml-auto sm:w-auto">
           <div className="flex rounded-xl border border-white/10 p-1" role="tablist" aria-label="Calendar view">
             {(['month', 'week', 'day'] as Mode[]).map(m => (
-              <button key={m} role="tab" aria-selected={mode === m} onClick={() => { dir.current = 0; setMode(m) }} className={cn('min-h-[40px] rounded-lg px-4 font-semibold capitalize transition-colors', mode === m ? 'bg-white/10 text-bone-50' : 'text-bone-400 hover:text-bone-100')}>{m}</button>
+              <button key={m} role="tab" aria-selected={mode === m} onClick={() => { dir.current = 0; setMode(m) }} className={cn('min-h-[40px] rounded-lg px-3 font-semibold capitalize sm:px-4 transition-colors', mode === m ? 'bg-white/10 text-bone-50' : 'text-bone-400 hover:text-bone-100')}>{m}</button>
             ))}
           </div>
           {withEvents && <button className="btn btn-primary" onClick={() => setEditor({ open: true, initial: { start: setHours(startOfDay(cursor), 10).toISOString() } })}><Plus size={18} />Event</button>}
@@ -210,10 +229,10 @@ export function CalendarView({ tasks, withEvents = true, initialMode = 'month' }
                     </div>
                     <div className="hidden space-y-1 md:block">
                       {de.slice(0, 2).map(e => <EventChip key={e.occ} e={e} />)}
-                      {dt.slice(0, Math.max(0, 3 - Math.min(2, de.length))).map(t => <TaskChip key={t.id} t={t} compact />)}
+                      {dt.slice(0, Math.max(0, 3 - Math.min(2, de.length))).map(t => <TaskChip key={t.id} t={t} />)}
                       {items > 3 && <button onClick={e => { e.stopPropagation(); setCursor(d); setMode('day') }} className="px-2 text-sm font-semibold text-bone-400 hover:text-bone-100">{items - 3} more</button>}
                     </div>
-                    {items > 0 && <div className="flex flex-wrap gap-1 px-1 md:hidden">{de.slice(0, 3).map(e => <span key={e.occ} className="h-2 w-2 rounded-full" style={{ background: evColor(e) }} />)}{dt.slice(0, 3).map(t => <span key={t.id} className="h-2 w-2 rounded-full" style={{ background: PRIORITY[t.priority].color }} />)}</div>}
+                    {items > 0 && <div className="flex flex-wrap gap-1 px-1 md:hidden">{de.slice(0, 3).map(e => <span key={e.occ} className="h-2 w-2 rounded-full" style={{ background: evColor(e) }} />)}{dt.slice(0, 3).map(t => <StatusDot key={t.id} s={signalOf(t)} className="st-small" />)}</div>}
                   </div>
                 )
               })}
@@ -240,7 +259,7 @@ export function CalendarView({ tasks, withEvents = true, initialMode = 'month' }
                   {days.map(d => (
                     <div key={d.toISOString()} className="space-y-1 border-l border-white/[0.06] p-1.5" onDragOver={e => e.preventDefault()} onDrop={e => onDropDay(d, e)}>
                       {events.filter(e => e.allDay && isSameDay(new Date(e.start), d)).map(e => <EventChip key={e.occ} e={e} />)}
-                      {dated.filter(t => isSameDay(new Date(t.dueDate!), d)).map(t => <TaskChip key={t.id} t={t} compact />)}
+                      {dated.filter(t => isSameDay(new Date(t.dueDate!), d)).map(t => <TaskChip key={t.id} t={t} />)}
                     </div>
                   ))}
                 </div>
@@ -268,8 +287,8 @@ export function CalendarView({ tasks, withEvents = true, initialMode = 'month' }
                         const top = ((s.getHours() + s.getMinutes() / 60) - 6) * HOUR_H
                         if (top < 0) return null
                         return (
-                          <button key={t.id} onClick={() => openTask(t.id)} className="cv-item absolute right-1 flex max-w-[92%] items-center gap-1.5 truncate rounded-full bg-ink-800 py-1 pl-1 pr-3 text-[15px] font-semibold text-bone-100 ring-1 ring-white/15 hover:ring-white/40" style={{ top: top - 14 }} title={t.title}>
-                            <PrioritySeal p={t.priority} size={20} /><span className="truncate">{t.title}</span>
+                          <button key={t.id} onClick={() => openTask(t.id)} className="cv-item absolute right-1 flex max-w-[92%] items-center gap-2 overflow-hidden rounded-full bg-ink-800 py-1 pl-3 pr-3 text-[15px] font-semibold text-bone-100 ring-1 ring-white/15 hover:ring-white/40" style={{ top: top - 14 }} title={`${t.title}. ${SIGNAL[signalOf(t)].label}, ${PRIORITY[t.priority].label} priority`}>
+                            <StatusDot s={signalOf(t)} /><span className={cn('truncate', t.status === 'done' && 'text-bone-400 line-through')}>{t.title}</span>
                           </button>
                         )
                       })}
@@ -282,7 +301,8 @@ export function CalendarView({ tasks, withEvents = true, initialMode = 'month' }
           </div>
         )}
       </div>
-      <p className="mt-4 text-sm text-bone-500">Drag a task onto another day to move its deadline. Double click a day, or click an hour, to schedule an event.</p>
+      <StatusLegend className="mt-5" />
+      <p className="mt-3 text-sm text-bone-500">Drag a task onto another day to move its deadline. Double click a day, or click an hour, to schedule an event.</p>
 
       <EventModal open={editor.open} onOpenChange={v => setEditor(s => ({ ...s, open: v }))} initial={editor.initial} />
       <Modal open={!!detail} onOpenChange={v => !v && setDetail(null)} title={detail?.title ?? ''}>

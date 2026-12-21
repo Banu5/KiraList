@@ -5,7 +5,8 @@ import { useUI } from '@/store/useUI'
 import { PRIORITIES, PRIORITY, CATEGORIES } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 import type { Priority, Scope, UserId } from '@/types'
-import { Avatar, Modal, PrioritySeal } from '@/components/kit'
+import { Avatar, Modal, PriorityTag } from '@/components/kit'
+import { DateField } from '@/components/kit/DateField'
 
 function parse(raw: string, me: UserId) {
   let title = raw
@@ -15,9 +16,9 @@ function parse(raw: string, me: UserId) {
   const assignees = new Set<UserId>()
   title = title.replace(/#([\p{L}\d_-]+)/gu, (_, t) => { tags.push(t.toLowerCase()); return '' })
   title = title.replace(/@(banis|hex)\b/gi, (_, u) => { assignees.add(u.toLowerCase() as UserId); return '' })
-  title = title.replace(/!(fatal|high|medium|low|[1-4])\b/gi, (_, p) => {
-    const map: Record<string, Priority> = { '4': 'fatal', '3': 'high', '2': 'medium', '1': 'low' }
-    priority = (map[p] ?? p.toLowerCase()) as Priority; return ''
+  title = title.replace(/!(urgent|fatal|high|medium|low|[1-4])\b/gi, (_, p) => {
+    const map: Record<string, Priority> = { urgent: 'fatal', '4': 'fatal', '3': 'high', '2': 'medium', '1': 'low' }
+    priority = (map[p.toLowerCase()] ?? p.toLowerCase()) as Priority; return ''
   })
   title = title.replace(/\b(today|tonight|tomorrow)\b/gi, (_, w) => {
     const base = w.toLowerCase() === 'tomorrow' ? addDays(new Date(), 1) : new Date()
@@ -93,14 +94,14 @@ export function QuickAdd() {
             </div>
           )}
         </div>
-        <p className="-mt-3 text-sm text-bone-400">Shortcuts: <b className="text-bone-200">#tag</b>, <b className="text-bone-200">@hex</b> or <b className="text-bone-200">@banis</b> to assign, <b className="text-bone-200">!fatal</b> to !low, and <b className="text-bone-200">today</b> or <b className="text-bone-200">tomorrow</b>.</p>
+        <p className="-mt-3 text-sm text-bone-400">Shortcuts: <b className="text-bone-200">#tag</b>, <b className="text-bone-200">@hex</b> or <b className="text-bone-200">@banis</b> to assign, <b className="text-bone-200">!urgent</b> to <b className="text-bone-200">!low</b>, and <b className="text-bone-200">today</b> or <b className="text-bone-200">tomorrow</b>.</p>
 
         <div>
           <span className="label">Priority</span>
           <div className="grid grid-cols-4 gap-2">
             {PRIORITIES.slice().reverse().map(p => (
-              <button type="button" key={p} onClick={() => setPriority(p)} className={cn('flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-xl border transition-all', (parsed.priority ?? priority) === p ? 'border-white/30 bg-white/[0.06]' : 'border-white/10 hover:border-white/25')}>
-                <PrioritySeal p={p} size={26} /><span className="text-xs font-semibold" style={{ color: PRIORITY[p].color }}>{PRIORITY[p].label}</span>
+              <button type="button" key={p} onClick={() => setPriority(p)} className={cn('flex min-h-[48px] items-center justify-center rounded-xl border transition-all', (parsed.priority ?? priority) === p ? 'border-white/30 bg-white/[0.06]' : 'border-white/10 hover:border-white/25')}>
+                <PriorityTag p={p} />
               </button>
             ))}
           </div>
@@ -114,7 +115,7 @@ export function QuickAdd() {
               <button type="button" onClick={() => setScope('shared')} className={cn('flex min-h-[52px] items-center justify-center gap-2 rounded-xl border font-semibold transition-all', scope === 'shared' ? 'border-white/30 bg-white/[0.06]' : 'border-white/10 text-bone-300')}><span className="-space-x-2 inline-flex"><Avatar id="banis" size={24} /><Avatar id="hex" size={24} /></span>Shared</button>
             </div>
           </div>
-          <label><span className="label">Deadline</span><input type="datetime-local" className="field" value={due} onChange={e => setDue(e.target.value)} /></label>
+          <div><span className="label">Deadline</span><DateField label="Deadline" time value={due} onChange={setDue} placeholder="No deadline" /></div>
           <label><span className="label">Project</span>
             <select className="field" value={projectId} onChange={e => setProjectId(e.target.value)}>
               <option value="">No project</option>
