@@ -107,8 +107,8 @@ const http = createHttp(async (req, res) => {
       if (users.has(body.email)) return send(422, { code: 422, error_code: 'user_already_exists', msg: 'User already registered' })
       try {
         return send(200, session(await addUser(body.email, body.password, body.data)))
-      } catch {
-        return send(500, { code: 500, error_code: 'unexpected_failure', msg: 'Database error saving new user' })
+      } catch (e) {
+        return send(500, { code: e.code, message: e.message }) // the shape the real server uses
       }
     }
     if (url.pathname === '/auth/v1/token') {

@@ -38,7 +38,7 @@ const load = async () => (client ??= await import('./client'))
 const WORDS: [RegExp, string][] = [
   [/invalid login credentials/i, 'That is not the right password.'],
   [/already registered|already been registered/i, 'This page already has a password. Go back and enter it.'],
-  [/database error saving new user/i, 'That invite link has been used or replaced. Ask for a new one.'],
+  [/invite_not_found|not_invited|database error saving new user/i, 'That invite link has been used or replaced. Ask for a new one.'],
   [/email not confirmed/i, 'Turn off Confirm email in the Supabase project, then try again.'],
   [/password.*(at least|short|weak|characters)|weak.?password/i, 'Choose a longer password, at least 8 characters.'],
   [/different from the old/i, 'The new password has to be different from the old one.'],
