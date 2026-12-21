@@ -1,0 +1,162 @@
+{
+  "apple_bitten": {
+    "w": 922,
+    "h": 768
+  },
+  "apple_crimson": {
+    "w": 1536,
+    "h": 1920
+  },
+  "apple_dark": {
+    "w": 500,
+    "h": 500
+  },
+  "apple_reflect": {
+    "w": 896,
+    "h": 1344
+  },
+  "apple_spot": {
+    "w": 960,
+    "h": 1280
+  },
+  "board_papers": {
+    "w": 729,
+    "h": 1000
+  },
+  "board_red_room": {
+    "w": 1200,
+    "h": 1600
+  },
+  "board_red_wall": {
+    "w": 1440,
+    "h": 1920
+  },
+  "board_strings": {
+    "w": 1000,
+    "h": 1500
+  },
+  "book_candle": {
+    "w": 1280,
+    "h": 1920
+  },
+  "candles": {
+    "w": 736,
+    "h": 736
+  },
+  "cathedral_low": {
+    "w": 736,
+    "h": 1308
+  },
+  "cologne": {
+    "w": 1464,
+    "h": 1467
+  },
+  "feathers_black": {
+    "w": 736,
+    "h": 1308
+  },
+  "feathers_white_a": {
+    "w": 736,
+    "h": 1104
+  },
+  "feathers_white_b": {
+    "w": 816,
+    "h": 1451
+  },
+  "feather_swirl": {
+    "w": 832,
+    "h": 1248
+  },
+  "fountain_pen": {
+    "w": 671,
+    "h": 1343
+  },
+  "gothic_interior": {
+    "w": 736,
+    "h": 1308
+  },
+  "gothic_window": {
+    "w": 600,
+    "h": 900
+  },
+  "hand_apple": {
+    "w": 675,
+    "h": 1200
+  },
+  "hidden_order": {
+    "w": 1000,
+    "h": 1500
+  },
+  "ink_splatter": {
+    "w": 720,
+    "h": 960
+  },
+  "ink_splatter_b": {
+    "w": 1024,
+    "h": 1024
+  },
+  "journal": {
+    "w": 720,
+    "h": 1280
+  },
+  "library_ladder": {
+    "w": 1080,
+    "h": 1920
+  },
+  "library_vault": {
+    "w": 1080,
+    "h": 1920
+  },
+  "manga_angel": {
+    "w": 471,
+    "h": 903
+  },
+  "manga_cathedral": {
+    "w": 1053,
+    "h": 1920
+  },
+  "notebook_white_ink": {
+    "w": 1440,
+    "h": 1920
+  },
+  "pen_writing": {
+    "w": 1169,
+    "h": 1528
+  },
+  "rose_window": {
+    "w": 1078,
+    "h": 1920
+  },
+  "ryuk_moon": {
+    "w": 474,
+    "h": 842
+  },
+  "shinigami_moon": {
+    "w": 680,
+    "h": 680
+  },
+  "tokyo_alley": {
+    "w": 1330,
+    "h": 1919
+  },
+  "tokyo_bw": {
+    "w": 1440,
+    "h": 1920
+  },
+  "tokyo_fog": {
+    "w": 1076,
+    "h": 1920
+  },
+  "tokyo_neon_red": {
+    "w": 1080,
+    "h": 1350
+  },
+  "tokyo_rain_lamp": {
+    "w": 1440,
+    "h": 1800
+  },
+  "winged_moon": {
+    "w": 640,
+    "h": 960
+  }
+}
