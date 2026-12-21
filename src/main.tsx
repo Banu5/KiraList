@@ -12,6 +12,7 @@ import '@fontsource/shippori-mincho-b1/700.css'
 import '@fontsource/special-elite'
 import '@/styles/index.css'
 import '@/lib/gsap'
+import '@/cloud/invite' // reads an invite link before anything decides which screen to open
 import App from './App'
 
 createRoot(document.getElementById('root')!).render(

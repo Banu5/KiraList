@@ -24,7 +24,7 @@ export function MobileNav() {
             {({ isActive }) => (<><it.icon size={22} style={{ color: isActive ? 'var(--accent-soft)' : undefined }} />{it.label}</>)}
           </NavLink>
         ) : (
-          <button key={i} onClick={() => openQuickAdd()} aria-label="Write a task" className="-mt-7 grid h-16 w-16 place-items-center rounded-full text-ink-950 shadow-[0_14px_30px_-8px_var(--accent)] transition-transform active:scale-90" style={{ background: 'var(--accent)' }}>
+          <button key={i} onClick={() => openQuickAdd()} aria-label="Write a task" className="-mt-7 grid h-16 w-16 place-items-center rounded-full text-[color:var(--on-accent)] shadow-[0_14px_30px_-8px_var(--accent)] transition-transform active:scale-90" style={{ background: 'var(--accent)' }}>
             <Plus size={28} strokeWidth={2.6} />
           </button>
         ))}

@@ -10,7 +10,7 @@ export function PageHero({ title, kanji, note, img, children, variant = 'wide', 
   useGSAP(() => {
     if (reducedMotion()) return
     const q = gsap.utils.selector(ref)
-    const split = new SplitText(q('.ph-title'), { type: 'chars', mask: 'chars' })
+    const split = new SplitText(q('.ph-title'), { type: 'words,chars', mask: 'chars' })
     gsap.from(split.chars, { yPercent: 100, stagger: 0.012, duration: 0.45, ease: 'ink' })
     gsap.to(q('.ph-img img'), { yPercent: 14, ease: 'none', scrollTrigger: { trigger: ref.current, start: 'top top', end: 'bottom top', scrub: true } })
     gsap.to(q('.ph-kanji'), { yPercent: -30, rotate: -6, ease: 'none', scrollTrigger: { trigger: ref.current, start: 'top top', end: 'bottom top', scrub: true } })

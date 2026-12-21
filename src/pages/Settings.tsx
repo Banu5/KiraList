@@ -1,4 +1,6 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useLocation } from 'react-router-dom'
+import { useLenis } from 'lenis/react'
 import { Camera, Download, Upload, RotateCcw, Trash2, Check } from 'lucide-react'
 import { useStore } from '@/store/useStore'
 import { useUI } from '@/store/useUI'
@@ -9,10 +11,14 @@ import { asset, PORTRAIT } from '@/lib/asset'
 import type { Prefs } from '@/types'
 import { PageHero } from '@/components/kit/PageHero'
 import { Avatar, Modal, Reveal } from '@/components/kit'
+import { AccountPanel } from '@/components/account/AccountPanel'
+import { bringIn, useCloud } from '@/cloud/useCloud'
+import { CLOUD_ON } from '@/cloud/config'
+import { shrinkImage } from '@/lib/image'
 import { Sigil, Wordmark } from '@/components/brand/Logo'
 
 /** Each block enters differently: the number slides, the card unfolds from its top edge. */
-function Block({ n, title, note, children, className }: { n: string; title: string; note?: string; children: ReactNode; className?: string }) {
+function Block({ id, n, title, note, children, className }: { id?: string; n: string; title: string; note?: string; children: ReactNode; className?: string }) {
   const ref = useRef<HTMLElement>(null)
   useGSAP(() => {
     if (reducedMotion() || onArrival(ref.current)) return
@@ -23,7 +29,7 @@ function Block({ n, title, note, children, className }: { n: string; title: stri
       .from(q('.bl-card > *'), { y: 16, opacity: 0, stagger: 0.06, duration: 0.6 }, 0.35)
   }, { scope: ref })
   return (
-    <section ref={ref} className={cn('grid gap-6 lg:grid-cols-[280px_1fr] lg:gap-12', className)} style={{ perspective: 1200 }}>
+    <section id={id} ref={ref} className={cn('grid scroll-mt-[calc(var(--topbar-h)+24px)] gap-6 lg:grid-cols-[280px_1fr] lg:gap-12', className)} style={{ perspective: 1200 }}>
       <div className="lg:sticky lg:top-[calc(var(--topbar-h)+24px)] lg:self-start">
         <span className="bl-n t-gothic block text-6xl leading-none text-white/[0.12]">{n}</span>
         <h2 className="t-gothic mt-2 text-4xl text-bone-50">{title}</h2>
@@ -55,23 +61,6 @@ function Stepper({ label, value, onChange, min, max, step, unit }: { label: stri
   )
 }
 
-/** Shrinks an uploaded picture to a 256px square so it fits comfortably in local storage. */
-function toAvatar(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const img = new Image()
-    img.onload = () => {
-      const c = document.createElement('canvas')
-      c.width = c.height = 256
-      const s = Math.min(img.width, img.height)
-      c.getContext('2d')!.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 256, 256)
-      resolve(c.toDataURL('image/webp', 0.85))
-      URL.revokeObjectURL(img.src)
-    }
-    img.onerror = reject
-    img.src = URL.createObjectURL(file)
-  })
-}
-
 export default function Settings() {
   const me = useStore(s => s.currentUser) ?? 'banis'
   const user = useStore(s => s.users[me])
@@ -87,6 +76,20 @@ export default function Settings() {
   const avatarInput = useRef<HTMLInputElement>(null)
   const importInput = useRef<HTMLInputElement>(null)
   const current = accentFor(user.accent)
+  const signed = useCloud(s => s.phase === 'ready')
+  const { hash } = useLocation()
+  const lenis = useLenis()
+  useEffect(() => {
+    if (hash !== '#account') return
+    const t = setTimeout(() => {
+      const el = document.getElementById('account')
+      if (!el) return
+      if (!lenis) return el.scrollIntoView()
+      lenis.resize() // it may still have the height of the page before this one
+      lenis.scrollTo(el, { immediate: true, force: true, offset: -100 })
+    }, 60)
+    return () => clearTimeout(t)
+  }, [hash, lenis])
 
   const saveProfile = () => {
     if (!name.trim()) { toast({ kind: 'error', title: 'A name is required', body: 'The book cannot hold a blank name.' }); return }
@@ -98,13 +101,13 @@ export default function Settings() {
   const onAvatar = async (f?: File) => {
     if (!f) return
     if (!f.type.startsWith('image/')) { toast({ kind: 'error', title: 'That is not an image', body: 'Choose a JPG, PNG or WebP file.' }); return }
-    try { updateUser(me, { avatar: await toAvatar(f) }); toast({ kind: 'success', title: 'Portrait updated' }) }
+    try { updateUser(me, { avatar: await shrinkImage(f, 256, true) }); toast({ kind: 'success', title: 'Portrait updated' }) }
     catch { toast({ kind: 'error', title: 'Could not read that image', body: 'Try a different file.' }) }
   }
 
   const exportData = () => {
     const s = useStore.getState()
-    const data = { app: 'KiraList', version: 1, exportedAt: new Date().toISOString(), users: s.users, tasks: s.tasks, events: s.events, projects: s.projects, goals: s.goals, focus: s.focus, activity: s.activity, notices: s.notices, achievements: s.achievements, prefs: s.prefs }
+    const data = { app: 'KiraList', version: 1, exportedAt: new Date().toISOString(), seat: me, users: s.users, tasks: s.tasks, events: s.events, projects: s.projects, goals: s.goals, focus: s.focus, activity: s.activity, notices: s.notices, achievements: s.achievements, prefs: s.prefs }
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
     const a = document.createElement('a')
     a.href = url
@@ -118,8 +121,14 @@ export default function Settings() {
     try {
       const d = JSON.parse(await f.text())
       if (d?.app !== 'KiraList' || !Array.isArray(d.tasks)) throw new Error('shape')
-      importData(d)
-      toast({ kind: 'success', title: 'Ledger restored', body: `${d.tasks.length} tasks brought back.` })
+      if (signed) {
+        // an account only takes in your own pages and the shared ones, and never replaces what is already here
+        const n = bringIn(d, d.seat === 'hex' || d.seat === 'banis' ? d.seat : me)
+        toast({ kind: 'success', title: 'Import finished', body: n ? `${n} ${n === 1 ? 'task' : 'tasks'} added.` : 'No new tasks in that file.' })
+      } else {
+        importData(d)
+        toast({ kind: 'success', title: 'Ledger restored', body: `${d.tasks.length} tasks brought back.` })
+      }
     } catch {
       toast({ kind: 'error', title: 'Import failed', body: 'That file is not a KiraList export.' })
     }
@@ -191,7 +200,7 @@ export default function Settings() {
           </div>
         </Block>
 
-        <Block n="04" title="Atmosphere" note="shared by both of you on this device">
+        <Block n="04" title="Atmosphere" note={signed ? 'for this device only' : 'shared by both of you on this device'}>
           <div className="divide-y divide-white/[0.06]">
             <Toggle on={prefs.motion === 'full'} onChange={v => pref('motion', v ? 'full' : 'reduced')} label="Cinematic motion" hint="Page transitions, scroll scenes and ink effects. Turn off for calmer, instant changes." />
             <Toggle on={prefs.cursor} onChange={v => pref('cursor', v)} label="Custom cursor" hint="A small dot that opens into a ring over anything you can click. Turn it off to use your system pointer." />
@@ -208,18 +217,20 @@ export default function Settings() {
           </div>
         </Block>
 
-        <Block n="05" title="The ledger" note="everything lives in this browser">
-          <p className="text-lg text-bone-300">KiraList keeps all tasks, projects and history in this browser's storage. Export a copy to move it to another device or keep it safe.</p>
+        {CLOUD_ON && <Block id="account" n="05" title="Account" note={signed ? 'your notebook, everywhere' : 'take the notebook with you'}><AccountPanel /></Block>}
+
+        <Block n={CLOUD_ON ? '06' : '05'} title="The ledger" note={signed ? 'a copy for safekeeping' : 'everything lives in this browser'}>
+          <p className="text-lg text-bone-300">{signed ? 'Export a copy of everything you can see. Importing a file adds what is missing and leaves the rest alone.' : "KiraList keeps all tasks, projects and history in this browser's storage. Export a copy to move it to another device or keep it safe."}</p>
           <div className="flex flex-wrap gap-3">
             <button className="btn btn-primary" onClick={exportData}><Download size={18} /> Export as JSON</button>
             <button className="btn btn-ghost" onClick={() => importInput.current?.click()}><Upload size={18} /> Import a file</button>
             <input ref={importInput} type="file" accept="application/json,.json" hidden onChange={e => onImport(e.target.files?.[0])} />
           </div>
-          <div className="rounded-2xl border border-blood-700/40 bg-blood-950/30 p-5">
+          {!signed && <div className="rounded-2xl border border-blood-700/40 bg-blood-950/30 p-5">
             <p className="text-lg font-bold text-bone-50">Erase everything and start blank</p>
             <p className="mt-1 text-base text-bone-300">Deletes every task, project, goal, event and history entry for both of you and resets both profiles. This cannot be undone.</p>
             <button className="btn mt-4" style={{ background: 'var(--color-blood-700)', color: 'white' }} onClick={() => setResetOpen(true)}><RotateCcw size={18} /> Reset all data</button>
-          </div>
+          </div>}
         </Block>
 
         <Reveal kind="blur">

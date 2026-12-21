@@ -18,8 +18,12 @@ import { CommandPalette } from '@/components/layout/CommandPalette'
 import { TaskDrawer } from '@/components/tasks/TaskDrawer'
 import { QuickAdd } from '@/components/tasks/QuickAdd'
 import { usePointerGlow } from '@/components/kit'
+import { InvitePrompt } from '@/components/account/InvitePrompt'
+import { UnsentPrompt } from '@/components/account/useSignOut'
+import { openCloud, useCloud } from '@/cloud/useCloud'
 import { FocusTicker } from '@/components/fx/FocusTicker'
 import Login from '@/pages/Login'
+import Welcome from '@/pages/Welcome'
 import Dashboard from '@/pages/Dashboard'
 import TasksPage from '@/pages/Tasks'
 import Kanban from '@/pages/Kanban'
@@ -92,14 +96,18 @@ function Shell() {
       <TaskDrawer />
       <QuickAdd />
       <CommandPalette />
+      <InvitePrompt />
+      <UnsentPrompt />
     </div>
   )
 }
 
 export default function App() {
-  const me = useStore(s => s.currentUser)
+  const phase = useCloud(s => s.phase)
+  const inside = phase === 'device' || phase === 'ready'
+  const me = useStore(s => (inside ? s.currentUser : null))
   const prefs = useStore(s => s.prefs)
-  const accent = useStore(s => (s.currentUser ? s.users[s.currentUser]?.accent : undefined))
+  const accent = useStore(s => (inside && s.currentUser ? s.users[s.currentUser]?.accent : undefined))
   const [intro, setIntro] = useState(() => !sessionStorage.getItem('kl-intro'))
 
   useEffect(() => {
@@ -111,15 +119,17 @@ export default function App() {
       el.style.setProperty('--accent', a.color)
       el.style.setProperty('--accent-soft', a.soft)
       el.style.setProperty('--accent-deep', a.deep)
-    } else ['--accent', '--accent-soft', '--accent-deep'].forEach(v => el.style.removeProperty(v))
+      el.style.setProperty('--on-accent', a.id === 'crimson' ? '#ffffff' : '#0b0b0d') // whichever reads best on it
+    } else ['--accent', '--accent-soft', '--accent-deep', '--on-accent'].forEach(v => el.style.removeProperty(v))
   }, [me, prefs.motion, accent])
 
+  useEffect(() => { void openCloud() }, [])
   useEffect(() => { requestAnimationFrame(() => ScrollTrigger.refresh()) }, [me])
 
   return (
     <SmoothScroll>
       <ClickSpark sparkColor={['#d4162c', '#ebe4d6']} sparkCount={9} sparkRadius={22} sparkSize={9} duration={480} shape="streak">
-        {me ? <Shell key={me} /> : <Login />}
+        {me ? <Shell key={me} /> : inside ? <Login /> : <Welcome />}
       </ClickSpark>
       {intro && <IntroLoader onDone={() => { sessionStorage.setItem('kl-intro', '1'); setIntro(false) }} />}
       <Cursor />

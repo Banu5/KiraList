@@ -70,8 +70,8 @@ export default function CalendarPage() {
             </ul>
           </div>
           <div className="flex flex-wrap gap-4 text-sm text-bone-400">
-            <span className="inline-flex items-center gap-2"><span className="h-3 w-3 rounded" style={{ background: USERS_META.banis.color }} />Banis</span>
-            <span className="inline-flex items-center gap-2"><span className="h-3 w-3 rounded" style={{ background: USERS_META.hex.color }} />Hex</span>
+            <span className="inline-flex items-center gap-2"><span className="h-3 w-3 rounded" style={{ background: USERS_META.banis.color }} />{users.banis.name}</span>
+            <span className="inline-flex items-center gap-2"><span className="h-3 w-3 rounded" style={{ background: USERS_META.hex.color }} />{users.hex.name}</span>
             <span className="inline-flex items-center gap-2"><span className="h-3 w-3 rounded bg-bone-100" />Shared</span>
           </div>
         </aside>

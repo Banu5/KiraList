@@ -1,3 +1,4 @@
+import { CLOUD_ON } from '@/cloud/config'
 import { useEffect, useRef } from 'react'
 import { gsap, reducedMotion } from '@/lib/gsap'
 import { Sigil } from '@/components/brand/Logo'
@@ -75,7 +76,7 @@ export function IntroLoader({ onDone }: { onDone: () => void }) {
                   <path d="M6 34 30 6l4 4L8 36z" fill="#1a1410" /><path d="M6 34l-2 4 4-2z" fill="#b0101f" />
                 </svg>
               </div>
-              <p className="il-sub t-serif mt-5 text-xl italic" style={{ color: '#5a4a3c' }}>for Banis and Hex</p>
+              <p className="il-sub t-serif mt-5 text-xl italic" style={{ color: '#5a4a3c' }}>{CLOUD_ON ? 'a notebook for two' : 'for Banis and Hex'}</p>
             </div>
           </div>
           {/* cover */}

@@ -143,7 +143,7 @@ export default function TasksPage({ mode }: { mode: 'mine' | 'shared' }) {
             <input value={q} onChange={e => f(setQ)(e.target.value)} placeholder="Filter by words or tags" className="field pl-11" aria-label="Filter tasks" />
           </div>
           <button className={cn('btn', showFilters && 'border-white/30')} onClick={() => setShowFilters(s => !s)} aria-expanded={showFilters}>
-            <SlidersHorizontal size={18} />Filters{activeFilters ? <span className="grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-[15px] font-bold text-ink-950" style={{ background: 'var(--accent)' }}>{activeFilters}</span> : null}
+            <SlidersHorizontal size={18} />Filters{activeFilters ? <span className="grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-[15px] font-bold text-[color:var(--on-accent)]" style={{ background: 'var(--accent)' }}>{activeFilters}</span> : null}
           </button>
         </div>
 
@@ -167,7 +167,7 @@ export default function TasksPage({ mode }: { mode: 'mine' | 'shared' }) {
             </label>
             <label><span className="label">Assigned to</span>
               <select className="field" value={who} onChange={e => f(setWho)(e.target.value as UserId | 'all')}>
-                <option value="all">Anyone</option><option value="banis">Banis</option><option value="hex">Hex</option>
+                <option value="all">Anyone</option><option value="banis">{users.banis.name}</option><option value="hex">{users.hex.name}</option>
               </select>
             </label>
             <label><span className="label">Category</span>

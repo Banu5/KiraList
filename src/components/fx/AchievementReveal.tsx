@@ -9,16 +9,22 @@ import { MASK_BLOT } from '@/lib/asset'
 /** Full screen ceremony when an achievement unlocks: the apple surfaces through spreading ink. */
 export function AchievementReveal() {
   const key = useUI(s => s.achievementQueue[0])
+  return key && ACHIEVEMENTS[key] ? <Reveal key={key} id={key} /> : null // a fresh one each time, when several arrive together
+}
+
+function Reveal({ id }: { id: string }) {
   const shift = useUI(s => s.shiftAchievement)
   const root = useRef<HTMLDivElement>(null)
-  const a = key ? ACHIEVEMENTS[key] : null
+  const closing = useRef(false)
+  const a = ACHIEVEMENTS[id]
 
   useEffect(() => {
-    if (!a || !root.current) return
+    if (!root.current) return
     const el = root.current
+    el.querySelector<HTMLButtonElement>('.btn')?.focus({ preventScroll: true })
     let split: SplitText | null = null
     const ctx = gsap.context(() => {
-    split = new SplitText(el.querySelector('.ach-title'), { type: 'chars' })
+    split = new SplitText(el.querySelector('.ach-title'), { type: 'words,chars' })
     const tl = gsap.timeline()
     tl.fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.4 })
       .fromTo(el.querySelector('.ach-img'), { '--s': '0%' }, { '--s': '240%', duration: 1.8, ease: 'drip' }, 0.1)
@@ -29,15 +35,16 @@ export function AchievementReveal() {
       .from(el.querySelectorAll('.ach-in'), { y: 18, opacity: 0, stagger: 0.1, duration: 0.6 }, 1.3)
     }, el)
     return () => { ctx.revert(); split?.revert() }
-  }, [key])
+  }, [])
 
   const close = () => {
+    if (closing.current) return
+    closing.current = true
     gsap.to(root.current, { opacity: 0, filter: 'blur(8px)', duration: 0.45, ease: 'quill', onComplete: shift })
   }
 
-  if (!a) return null
   return createPortal(
-    <div ref={root} role="dialog" aria-modal="true" aria-label={`Achievement unlocked: ${a.title}`} className="fixed inset-0 z-[120] grid place-items-center bg-ink-950/95 p-6 backdrop-blur-sm" onClick={close}>
+    <div ref={root} role="dialog" aria-modal="true" aria-label={`Achievement unlocked: ${a.title}`} className="fixed inset-0 z-[120] grid place-items-center bg-ink-950/95 p-6 backdrop-blur-sm" onClick={close} onKeyDown={e => e.key === 'Escape' && close()}>
       <Feathers density={0.8} mix={0.6} />
       <div className="relative grid w-full max-w-5xl items-center gap-10 md:grid-cols-[1fr_1.1fr]" onClick={e => e.stopPropagation()}>
         <div className="ach-img relative mx-auto aspect-[4/5] w-[min(78vw,420px)] overflow-hidden rounded-[28px]"

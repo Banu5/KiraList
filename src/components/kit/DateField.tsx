@@ -131,7 +131,7 @@ export function DateField({ value, onChange, label, time = false, needsTime = fa
                   return (
                     <button key={+d} type="button" tabIndex={isSameDay(d, focusDay) ? 0 : -1} disabled={blocked(d)} aria-pressed={on} aria-current={isToday(d) ? 'date' : undefined} aria-label={format(d, 'EEEE d MMMM yyyy')} onClick={() => pickDay(d)}
                       className={cn('mx-auto grid h-[38px] w-[38px] place-items-center rounded-lg text-base font-semibold tabular transition-colors disabled:opacity-30',
-                        on ? 'font-bold text-ink-950' : isSameMonth(d, month) ? 'text-bone-100 hover:bg-white/[0.09]' : 'text-bone-500 hover:bg-white/[0.06]',
+                        on ? 'font-bold text-[color:var(--on-accent)]' : isSameMonth(d, month) ? 'text-bone-100 hover:bg-white/[0.09]' : 'text-bone-500 hover:bg-white/[0.06]',
                         isToday(d) && !on && 'ring-1 ring-inset ring-[color:var(--accent-soft)]')}
                       style={on ? { background: 'var(--accent)' } : undefined}>{format(d, 'd')}</button>
                   )

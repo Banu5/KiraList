@@ -1,3 +1,4 @@
+import { shrinkImage } from '@/lib/image'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { format, formatDistanceToNow } from 'date-fns'
@@ -60,15 +61,14 @@ function Body({ task }: { task: Task }) {
   const done = task.status === 'done'
   const mins = trackedMinutes(task)
 
-  useEffect(() => setTitle(task.title), [task.id])
+  useEffect(() => setTitle(task.title), [task.id, task.title]) // a new title can also arrive from the other person
 
   const onFiles = async (files: FileList | null) => {
     if (!files) return
     const list = await Promise.all(Array.from(files).map(f => new Promise<Task['attachments'][number]>(res => {
       const base = { id: uid('at'), name: f.name, size: f.size, type: f.type, addedAt: new Date().toISOString() }
-      if (f.type.startsWith('image/') && f.size < 400_000) {
-        const r = new FileReader(); r.onload = () => res({ ...base, dataUrl: String(r.result) }); r.readAsDataURL(f)
-      } else res(base)
+      if (f.type.startsWith('image/')) shrinkImage(f, 1000).then(dataUrl => res({ ...base, dataUrl }), () => res(base))
+      else res(base)
     })))
     set({ attachments: [...task.attachments, ...list] })
     toast({ kind: 'info', title: `${list.length} file${list.length > 1 ? 's' : ''} attached`, body: task.title })

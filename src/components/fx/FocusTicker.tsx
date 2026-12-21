@@ -64,7 +64,7 @@ export function FocusTicker() {
   if (!t.running || loc.pathname === '/focus' || loc.pathname === '/' || !user) return null
   return (
     <Link to="/focus" className="fixed bottom-24 left-4 z-40 flex items-center gap-3 rounded-full border border-white/10 bg-ink-900/90 py-2 pl-2 pr-5 shadow-2xl backdrop-blur-xl md:bottom-6 md:left-[108px] xl:left-[304px]" style={{ animation: 'pop-in 0.5s var(--ease-ink)' }}>
-      <span className="grid h-10 w-10 place-items-center rounded-full text-ink-950" style={{ background: 'var(--accent)' }}>{t.running ? <Pause size={17} /> : <Play size={17} />}</span>
+      <span className="grid h-10 w-10 place-items-center rounded-full text-[color:var(--on-accent)]" style={{ background: 'var(--accent)' }}>{t.running ? <Pause size={17} /> : <Play size={17} />}</span>
       <span className="t-num text-lg text-bone-50">{fmtClock(remainingMs(t))}</span>
       <span className="text-base font-semibold text-bone-300">{t.mode === 'focus' ? 'focusing' : 'resting'}</span>
     </Link>

@@ -8,14 +8,25 @@ import type { Priority, Scope, UserId } from '@/types'
 import { Avatar, Modal, PriorityTag } from '@/components/kit'
 import { DateField } from '@/components/kit/DateField'
 
-function parse(raw: string, me: UserId) {
+/** What to type after @ for each person: the first word of their name. Two people with the same name become @me and @partner. */
+function handles(users: Record<UserId, { name: string }>, me: UserId): Record<UserId, string> {
+  const h = (u: UserId) => users[u].name.toLowerCase().match(/[\p{L}\d_-]+/u)?.[0] ?? ''
+  const o = other(me), mine = h(me) || 'me', theirs = users[o].name === 'Your partner' ? 'partner' : h(o) || 'partner'
+  return (mine === theirs ? { [me]: 'me', [o]: 'partner' } : { [me]: mine, [o]: theirs }) as Record<UserId, string>
+}
+
+function parse(raw: string, at: Record<UserId, string>) {
   let title = raw
   const tags: string[] = []
   let priority: Priority | undefined
   let due: Date | undefined
   const assignees = new Set<UserId>()
   title = title.replace(/#([\p{L}\d_-]+)/gu, (_, t) => { tags.push(t.toLowerCase()); return '' })
-  title = title.replace(/@(banis|hex)\b/gi, (_, u) => { assignees.add(u.toLowerCase() as UserId); return '' })
+  title = title.replace(/@([\p{L}\d_-]+)/gu, (whole, w) => {
+    const u = (['banis', 'hex'] as UserId[]).find(x => at[x] === w.toLowerCase())
+    if (!u) return whole
+    assignees.add(u); return ''
+  })
   title = title.replace(/!(urgent|fatal|high|medium|low|[1-4])\b/gi, (_, p) => {
     const map: Record<string, Priority> = { urgent: 'fatal', '4': 'fatal', '3': 'high', '2': 'medium', '1': 'low' }
     priority = (map[p.toLowerCase()] ?? p.toLowerCase()) as Priority; return ''
@@ -54,7 +65,8 @@ export function QuickAdd() {
     setTimeout(() => input.current?.focus(), 80)
   }, [open])
 
-  const parsed = useMemo(() => parse(raw, me), [raw, me])
+  const at = handles(users, me)
+  const parsed = useMemo(() => parse(raw, at), [raw, at.banis, at.hex])
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -94,7 +106,7 @@ export function QuickAdd() {
             </div>
           )}
         </div>
-        <p className="-mt-3 text-sm text-bone-400">Shortcuts: <b className="text-bone-200">#tag</b>, <b className="text-bone-200">@hex</b> or <b className="text-bone-200">@banis</b> to assign, <b className="text-bone-200">!urgent</b> to <b className="text-bone-200">!low</b>, and <b className="text-bone-200">today</b> or <b className="text-bone-200">tomorrow</b>.</p>
+        <p className="-mt-3 text-sm text-bone-400">Shortcuts: <b className="text-bone-200">#tag</b>, <b className="text-bone-200">@{at.hex}</b> or <b className="text-bone-200">@{at.banis}</b> to assign, <b className="text-bone-200">!urgent</b> to <b className="text-bone-200">!low</b>, and <b className="text-bone-200">today</b> or <b className="text-bone-200">tomorrow</b>.</p>
 
         <div>
           <span className="label">Priority</span>

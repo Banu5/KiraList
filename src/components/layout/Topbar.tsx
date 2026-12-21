@@ -39,7 +39,7 @@ function Notifications() {
         <button className="btn btn-icon btn-ghost relative" aria-label={`Notifications, ${unread} unread`}>
           <span ref={bell} className="inline-flex origin-top"><Bell size={21} /></span>
           {unread > 0 && (
-            <span className="absolute right-1.5 top-1.5 grid h-[22px] min-w-[22px] place-items-center rounded-full px-1 text-[15px] font-bold leading-none text-ink-950" style={{ background: 'var(--accent)' }}>
+            <span className="absolute right-1.5 top-1.5 grid h-[22px] min-w-[22px] place-items-center rounded-full px-1 text-[15px] font-bold leading-none text-[color:var(--on-accent)]" style={{ background: 'var(--accent)' }}>
               {unread}
               <span className="absolute inset-0 rounded-full" style={{ background: 'var(--accent)', animation: 'pulse-ring 1.8s ease-out infinite' }} />
             </span>

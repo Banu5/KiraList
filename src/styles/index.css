@@ -78,6 +78,7 @@
   --accent: #d4162c;
   --accent-soft: #f0727d;
   --accent-deep: #560812;
+  --on-accent: #ffffff;
   --sidebar-w: 288px;
   --topbar-h: 76px;
   --radius: 14px;
@@ -88,6 +89,7 @@
   --accent: #c49a4c;
   --accent-soft: #e7cf9a;
   --accent-deep: #3d2e12;
+  --on-accent: #0b0b0d;
 }
 
 @layer base {
@@ -112,7 +114,7 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-::selection { background: var(--accent); color: var(--color-ink-950); }
+::selection { background: var(--accent); color: var(--on-accent); }
 /* Setting scrollbar-color in Chrome brings back the wide system bar with arrows, so only browsers without ::-webkit-scrollbar get it */
 @supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: var(--color-ink-600) transparent; } }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -207,12 +209,13 @@ a { text-underline-offset: 0.25em; }
 }
 @media (hover: hover) {
   .btn:hover { border-color: rgba(235,228,214,0.24); background: rgba(235,228,214,0.09); }
+  .btn-primary:hover { --b-fg: #0b0b0d; }
   .btn-primary:hover::before { transform: scale(3); opacity: 1; }
 }
 .btn:active { transform: scale(0.97); }
 .btn:disabled { opacity: 0.45; pointer-events: none; }
 .btn-primary {
-  --b-bg: var(--accent); --b-fg: #0b0b0d; --b-bd: transparent;
+  --b-bg: var(--accent); --b-fg: var(--on-accent); --b-bd: transparent;
   box-shadow: 0 10px 30px -12px color-mix(in oklab, var(--accent) 70%, transparent);
 }
 .btn-primary::before { background: radial-gradient(circle at var(--mx, 50%) var(--my, 50%), var(--color-bone-50) 0, var(--color-bone-50) 35%, transparent 36%); }

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { addDays, format, getDay, getHours, isSameDay, startOfDay, subDays } from 'date-fns'
 import { useStore, other } from '@/store/useStore'
+import { useCloud } from '@/cloud/useCloud'
 import { HORIZON, IMG, USERS_META } from '@/lib/constants'
 import { fmtMins } from '@/lib/tasks'
 import { cn } from '@/lib/utils'
@@ -36,6 +37,7 @@ export default function Analytics() {
   const focus = useStore(s => s.focus)
   const goals = useStore(s => s.goals)
   const users = useStore(s => s.users)
+  const paired = useCloud(s => s.phase === 'ready' && s.partner)
   const [range, setRange] = useState<Range>(30)
 
   const data = useMemo(() => {
@@ -142,6 +144,11 @@ export default function Analytics() {
       </PageHero>
 
       <div className="mx-auto max-w-[1400px] space-y-20 px-5 md:px-10">
+        {paired && (
+          <p className="mb-6 max-w-3xl text-base text-bone-400">
+            Personal tasks stay private, so {name(partner)}'s numbers only count shared tasks and focus time. Yours look the same to them.
+          </p>
+        )}
         <Reveal kind="stagger" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <Stat label="Tasks sealed" value={data.sealedMe} note={`${name(partner)} sealed ${data.sealedPartner}`} kanji="封" />
           <Stat label="Focus hours" value={Math.round(data.focusMe / 6) / 10} decimals={1} suffix="h" note={`${fmtMins(Math.round(data.focusMe / Math.max(1, range)))} a day on average`} kanji="集" />

@@ -1,3 +1,4 @@
+import { useCloud } from '@/cloud/useCloud'
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Command } from 'cmdk'
@@ -37,6 +38,7 @@ export function CommandPalette() {
   }, [])
 
   const run = (fn: () => void) => { setOpen(false); setTimeout(fn, 60) }
+  const onDevice = useCloud(s => s.phase === 'device')
   const visible = [...mine(tasks, me), ...sharedOnly(tasks).filter(t => !t.assignees.includes(me))].filter(t => t.status !== 'done')
 
   return (
@@ -56,7 +58,7 @@ export function CommandPalette() {
                 <Command.Item className={item} onSelect={() => run(() => openQuickAdd())}><Plus size={19} />Write a new task<kbd className="ml-auto font-mono text-sm text-bone-500">N</kbd></Command.Item>
                 <Command.Item className={item} onSelect={() => run(() => openQuickAdd({ scope: 'shared' }))}><Plus size={19} />Write a shared task</Command.Item>
                 <Command.Item className={item} onSelect={() => run(() => nav('/focus'))}><Crosshair size={19} />Start a focus session</Command.Item>
-                <Command.Item className={item} onSelect={() => run(() => switchUser(other(me)))}><Repeat2 size={19} />Pass the notebook to {users[other(me)].name}</Command.Item>
+                {onDevice && <Command.Item className={item} onSelect={() => run(() => switchUser(other(me)))}><Repeat2 size={19} />Pass the notebook to {users[other(me)].name}</Command.Item>}
               </Command.Group>
               <Command.Group heading="Go to" className={group}>
                 {FLAT_NAV.map(n => (

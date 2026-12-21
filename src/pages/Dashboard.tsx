@@ -7,6 +7,8 @@ import { useUI } from '@/store/useUI'
 import { useTimer, remainingMs } from '@/store/useTimer'
 import { gsap, useGSAP, reducedMotion } from '@/lib/gsap'
 import { IMG, USERS_META } from '@/lib/constants'
+import { useCloud } from '@/cloud/useCloud'
+import { InviteShare } from '@/components/account/parts'
 import { mine, isOverdue, isDueToday, greeting, byPriority, byDue, dueLabel, fmtMins } from '@/lib/tasks'
 import { cn } from '@/lib/utils'
 import type { Task } from '@/types'
@@ -175,7 +177,7 @@ function QuickLine() {
         className={cn('chip shrink-0 transition-all', shared && 'border-bone-200/40 text-bone-50')} style={shared ? { background: 'linear-gradient(90deg, rgba(212,22,44,0.25), rgba(196,154,76,0.25))' } : undefined}>
         <Users size={15} />{shared ? 'Shared' : 'Just me'}
       </button>
-      <button type="submit" aria-label="Add task" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-ink-950 transition-transform active:scale-95" style={{ background: 'var(--accent)' }}><Plus size={20} /></button>
+      <button type="submit" aria-label="Add task" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-[color:var(--on-accent)] transition-transform active:scale-95" style={{ background: 'var(--accent)' }}><Plus size={20} /></button>
     </form>
   )
 }
@@ -296,7 +298,7 @@ function ComingUp({ className }: { className?: string }) {
           const n = byDay[i].length
           return (
             <button key={i} aria-pressed={on} aria-label={`${format(d, 'EEEE d MMMM')}, ${n} ${n === 1 ? 'item' : 'items'}`} onClick={() => setSel(on ? null : i)}
-              className={cn('flex flex-col items-center rounded-xl pb-1.5 pt-1 transition-colors', on ? 'text-ink-950' : 'text-bone-200 hover:bg-white/[0.06]')}
+              className={cn('flex flex-col items-center rounded-xl pb-1.5 pt-1 transition-colors', on ? 'text-[color:var(--on-accent)]' : 'text-bone-200 hover:bg-white/[0.06]')}
               style={on ? { background: 'var(--accent)' } : undefined}>
               <span className="text-sm font-semibold opacity-80">{format(d, 'EEEEEE')}</span>
               <span className="t-num text-lg">{format(d, 'd')}</span>
@@ -342,16 +344,23 @@ function Together({ className }: { className?: string }) {
   const theirToday = theirs.filter(t => isDueToday(t) && t.status !== 'done').length
   const theirSealed = theirs.filter(t => t.completedAt && t.completedBy === partner && isToday(new Date(t.completedAt))).length
   const shared = tasks.filter(t => t.scope === 'shared' && t.status !== 'done').sort(byDue)
+  const { phase, partner: joined } = useCloud()
+  const signed = phase === 'ready' // with accounts, the partner's personal tasks are out of sight and out of the count
 
   return (
     <Widget title="Together" kanji="契" className={className} action={<WidgetLink to="/shared">Shared list</WidgetLink>}>
-      <div className="mx-4 mb-1 flex shrink-0 items-center gap-3 rounded-2xl bg-white/[0.035] p-3">
+      {signed && !joined ? (
+        <div className="mx-4 mb-1 shrink-0 space-y-2.5 rounded-2xl bg-white/[0.035] p-3">
+          <p className="text-base font-semibold text-bone-100">Invite your partner</p>
+          <InviteShare compact />
+        </div>
+      ) : <div className="mx-4 mb-1 flex shrink-0 items-center gap-3 rounded-2xl bg-white/[0.035] p-3">
         <Avatar id={partner} size={42} ring />
         <div className="min-w-0">
           <p className="truncate text-base font-bold" style={{ color: USERS_META[partner].soft }}>{users[partner].name}</p>
-          <p className="truncate text-sm font-medium text-bone-300">{theirToday} due today · {theirSealed} sealed today</p>
+          <p className="truncate text-sm font-medium text-bone-300">{theirToday} due · {theirSealed} sealed today</p>
         </div>
-      </div>
+      </div>}
       <ScrollArea className="px-2 pb-5">
         <GroupLabel>Shared and open · {shared.length}</GroupLabel>
         {shared.length === 0

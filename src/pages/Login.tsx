@@ -1,13 +1,15 @@
 import { useRef, useState } from 'react'
 import { useStore } from '@/store/useStore'
 import { gsap, useGSAP, SplitText, reducedMotion } from '@/lib/gsap'
-import { IMG, USERS_META } from '@/lib/constants'
+import { USERS_META } from '@/lib/constants'
 import type { UserId } from '@/types'
-import { Feathers } from '@/components/fx/Feathers'
+import { Scene, sceneParallax } from '@/components/brand/Scene'
 import { Sigil } from '@/components/brand/Logo'
 import VariableProximity from '@/components/bits/VariableProximity'
 import CircularText from '@/components/bits/CircularText'
 import { MASK_BLOT, PORTRAIT } from '@/lib/asset'
+import { CLOUD_ON } from '@/cloud/config'
+import { goAccount } from '@/cloud/useCloud'
 
 export default function Login() {
   const users = useStore(s => s.users)
@@ -31,13 +33,10 @@ export default function Login() {
       .from(q('.lg-foot'), { opacity: 0, duration: 0.8 }, 2.2)
   }, { scope: root })
 
-  // pointer parallax across the layered scene
   const onMove = (e: React.PointerEvent) => {
+    sceneParallax(e)
     if (reducedMotion() || e.pointerType !== 'mouse') return
-    const x = e.clientX / innerWidth - 0.5, y = e.clientY / innerHeight - 0.5
-    gsap.to('.lg-moon', { x: x * -26, y: y * -18, duration: 1.4, ease: 'power3' })
-    gsap.to('.lg-cath', { x: x * -48, duration: 1.4, ease: 'power3' })
-    gsap.to('.lg-front', { x: x * 14, y: y * 10, duration: 1.4, ease: 'power3' })
+    gsap.to('.lg-front', { x: (e.clientX / innerWidth - 0.5) * 14, y: (e.clientY / innerHeight - 0.5) * 10, duration: 1.4, ease: 'power3' })
   }
 
   const choose = (u: UserId, el: HTMLElement) => {
@@ -58,16 +57,9 @@ export default function Login() {
 
   return (
     <div ref={root} onPointerMove={onMove} className="relative min-h-[100dvh] overflow-hidden bg-ink-950">
-      {/* layered scene */}
-      <div className="lg-moon pointer-events-none absolute left-1/2 top-[38%] aspect-square w-[min(120vw,980px)] -translate-x-1/2 -translate-y-1/2">
-        <img src={IMG.winged_moon} alt="" className="h-full w-full rounded-full object-cover opacity-70 grade-mono" style={{ WebkitMaskImage: 'radial-gradient(circle, #000 42%, transparent 70%)', maskImage: 'radial-gradient(circle, #000 42%, transparent 70%)' }} />
-        <div className="absolute inset-0 rounded-full" style={{ background: 'radial-gradient(circle, rgba(212,22,44,0.12), transparent 60%)' }} />
-      </div>
-      <div className="lg-cath pointer-events-none absolute inset-x-0 bottom-0 h-[62vh] opacity-90" style={{ backgroundImage: `url(${IMG.cathedral_silhouette})`, backgroundSize: 'cover', backgroundPosition: 'center 30%', mixBlendMode: 'multiply', filter: 'grayscale(1) contrast(1.4)', WebkitMaskImage: 'linear-gradient(to top, #000 40%, transparent)', maskImage: 'linear-gradient(to top, #000 40%, transparent)' }} />
-      <Feathers density={0.7} mix={0.3} />
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(70%_60%_at_50%_40%,transparent,rgba(7,7,8,0.85)_90%)]" />
+      <Scene />
 
-      <div ref={stage} className="lg-front relative z-10 mx-auto flex min-h-[100dvh] max-w-6xl flex-col items-center justify-center px-5 py-16">
+      <div ref={stage} className="lg-front relative z-10 mx-auto flex min-h-[100dvh] max-w-6xl flex-col items-center justify-center px-5 py-8">
         <div className="relative grid place-items-center">
           <div className="lg-ring pointer-events-none absolute opacity-60">
             <CircularText text="WRITE YOUR FATE ✦ KIRALIST ✦ 運命を書け ✦ " spinDuration={40} size={300} fontSize={15} fontWeight={600} letterSpacing={2} color="rgba(235,228,214,0.55)" onHover="slowDown" />
@@ -111,7 +103,9 @@ export default function Login() {
             )
           })}
         </div>
-        <p className="lg-foot mt-12 text-center text-base text-bone-500">A private notebook for two. Nothing here leaves this device.</p>
+        <p className="lg-foot mt-12 text-center text-base text-bone-500">A private notebook for two. Nothing here leaves this device.
+          {CLOUD_ON && <><br /><button onClick={goAccount} className="ink-link mt-1 font-semibold text-bone-200 hover:text-bone-50">Sign in to sync with an account</button></>}
+        </p>
       </div>
 
       <div className="lg-blot pointer-events-none fixed z-50 h-[1px] w-[1px] opacity-0" style={{ '--s': '0vmax', WebkitMaskImage: `url(${MASK_BLOT})`, maskImage: `url(${MASK_BLOT})`, WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat', WebkitMaskPosition: 'center', maskPosition: 'center', WebkitMaskSize: 'var(--s)', maskSize: 'var(--s)', width: '400vmax', height: '400vmax', transform: 'translate(-50%,-50%)' } as React.CSSProperties} />

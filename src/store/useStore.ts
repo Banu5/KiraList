@@ -1,10 +1,12 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
 import { addDays, addMonths, addWeeks, isSameDay, startOfDay, subDays } from 'date-fns'
 import type { Achievement, Activity, ActivityType, CalEvent, FocusSession, Goal, Notice, NoticeType, Prefs, Project, Scope, Task, User, UserId } from '@/types'
 import { emptyData, uid } from '@/data/seed'
+import { deviceStorage } from '@/cloud/gate'
 import { useUI } from './useUI'
 
+/** 'banis' and 'hex' are the two seats of a notebook. Banis and Hex sit there by default; with accounts, names come from profiles. */
 export const other = (u: UserId): UserId => (u === 'banis' ? 'hex' : 'banis')
 
 interface State {
@@ -284,6 +286,7 @@ export const useStore = create<State>()(
     {
       name: 'kiralist.v1',
       version: 3,
+      storage: createJSONStorage(() => deviceStorage),
       // v1 shipped with sample data; v2 starts every notebook blank; v3 gives Banis the L and Hex the N
       migrate: (persisted, version) => {
         const p = (persisted ?? {}) as Partial<State>

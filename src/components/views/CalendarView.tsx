@@ -224,7 +224,7 @@ export function CalendarView({ tasks, withEvents = true, initialMode = 'month' }
                     onClick={() => { if (window.innerWidth < 768) { setCursor(d); setMode('day') } }}
                     className={cn('group relative min-h-[92px] border-b border-r border-white/[0.06] p-1.5 transition-colors data-[over]:bg-[color:var(--accent)]/10 md:min-h-[132px] md:p-2', !isSameMonth(d, cursor) && 'bg-ink-950/60', 'hover:bg-white/[0.025]')}>
                     <div className="mb-1 flex items-center justify-between">
-                      <button onClick={e => { e.stopPropagation(); setCursor(d); setMode('day') }} className={cn('grid h-9 w-9 place-items-center rounded-full text-base font-bold tabular transition-colors', today ? 'text-ink-950' : isSameMonth(d, cursor) ? 'text-bone-100 hover:bg-white/10' : 'text-bone-500')} style={today ? { background: 'var(--accent)' } : undefined}>{format(d, 'd')}</button>
+                      <button onClick={e => { e.stopPropagation(); setCursor(d); setMode('day') }} className={cn('grid h-9 w-9 place-items-center rounded-full text-base font-bold tabular transition-colors', today ? 'text-[color:var(--on-accent)]' : isSameMonth(d, cursor) ? 'text-bone-100 hover:bg-white/10' : 'text-bone-500')} style={today ? { background: 'var(--accent)' } : undefined}>{format(d, 'd')}</button>
                       {withEvents && <button aria-label={`Add event on ${format(d, 'd MMMM')}`} onClick={e => { e.stopPropagation(); setEditor({ open: true, initial: { start: setHours(d, 10).toISOString(), end: setHours(d, 11).toISOString() } }) }} className="hidden h-8 w-8 place-items-center rounded-lg text-bone-400 opacity-0 transition-opacity hover:bg-white/10 group-hover:opacity-100 md:grid"><Plus size={16} /></button>}
                     </div>
                     <div className="hidden space-y-1 md:block">
@@ -249,7 +249,7 @@ export function CalendarView({ tasks, withEvents = true, initialMode = 'month' }
                   {days.map(d => (
                     <button key={d.toISOString()} onClick={() => { setCursor(d); setMode('day') }} className="py-3 text-center">
                       <p className="text-sm font-bold text-bone-400">{format(d, 'EEE')}</p>
-                      <p className={cn('mx-auto mt-0.5 grid h-10 w-10 place-items-center rounded-full text-xl font-bold tabular', isToday(d) ? 'text-ink-950' : 'text-bone-100')} style={isToday(d) ? { background: 'var(--accent)' } : undefined}>{format(d, 'd')}</p>
+                      <p className={cn('mx-auto mt-0.5 grid h-10 w-10 place-items-center rounded-full text-xl font-bold tabular', isToday(d) ? 'text-[color:var(--on-accent)]' : 'text-bone-100')} style={isToday(d) ? { background: 'var(--accent)' } : undefined}>{format(d, 'd')}</p>
                     </button>
                   ))}
                 </div>

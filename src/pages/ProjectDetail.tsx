@@ -37,7 +37,7 @@ export default function ProjectDetail() {
   useGSAP(() => {
     if (!p || reducedMotion()) return
     const q = gsap.utils.selector(ref)
-    const split = new SplitText(q('.pd-title'), { type: 'chars', mask: 'chars' })
+    const split = new SplitText(q('.pd-title'), { type: 'words,chars', mask: 'chars' })
     gsap.from(split.chars, { yPercent: 110, stagger: 0.012, duration: 0.45, ease: 'ink' })
     gsap.to(q('.pd-cover img'), { yPercent: 18, ease: 'none', scrollTrigger: { trigger: q('.pd-cover')[0], start: 'top top', end: 'bottom top', scrub: true } })
     gsap.from(q('.ms-dot'), { scale: 0, stagger: 0.1, duration: 0.6, ease: 'back.out(3)', scrollTrigger: { trigger: q('.ms-line')[0], start: 'top 80%', once: true } })
@@ -106,7 +106,7 @@ export default function ProjectDetail() {
                 {p.milestones.map(m => (
                   <div key={m.id} className="flex flex-col items-start">
                     <button onClick={() => toggleMilestone(p.id, m.id)} aria-label={`${m.done ? 'Reopen' : 'Complete'} milestone ${m.title}`} className="ms-dot grid h-11 w-11 place-items-center rounded-full border-2 transition-all duration-500 hover:scale-110" style={{ borderColor: m.done ? 'var(--accent)' : 'rgba(235,228,214,0.3)', background: m.done ? 'var(--accent)' : 'var(--color-ink-950)' }}>
-                      {m.done && <Check size={20} className="text-ink-950" strokeWidth={3} />}
+                      {m.done && <Check size={20} className="text-[color:var(--on-accent)]" strokeWidth={3} />}
                     </button>
                     <p className={cn('mt-4 text-lg font-semibold', m.done ? 'text-bone-400 line-through' : 'text-bone-50')}>{m.title}</p>
                     <p className="text-base font-semibold text-bone-400">{format(new Date(m.date), 'd MMM')}</p>

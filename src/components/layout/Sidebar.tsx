@@ -73,7 +73,7 @@ export function Sidebar() {
                       >
                         <span className="relative grid h-9 w-9 shrink-0 place-items-center">
                           <Icon size={21} strokeWidth={1.8} className="transition-transform duration-500 ease-[var(--ease-snap)] group-hover:-rotate-6 group-hover:scale-110" style={{ color: isActive ? 'var(--accent-soft)' : undefined }} />
-                          {c > 0 && <span className="absolute -right-1 -top-1 grid h-[22px] min-w-[22px] place-items-center rounded-full px-1 text-[15px] font-bold leading-none text-ink-950 xl:hidden" style={{ background: 'var(--accent)' }}>{c}</span>}
+                          {c > 0 && <span className="absolute -right-1 -top-1 grid h-[22px] min-w-[22px] place-items-center rounded-full px-1 text-[15px] font-bold leading-none text-[color:var(--on-accent)] xl:hidden" style={{ background: 'var(--accent)' }}>{c}</span>}
                         </span>
                         <span className="hidden text-base font-semibold transition-transform duration-500 ease-[var(--ease-ink)] group-hover:translate-x-1 xl:inline">{it.label}</span>
                         <span className="ml-auto hidden items-center gap-2 xl:flex">
