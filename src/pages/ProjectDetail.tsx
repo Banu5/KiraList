@@ -87,15 +87,15 @@ export default function ProjectDetail() {
         <div className="grid gap-12 py-14 lg:grid-cols-[1.3fr_1fr]">
           <Reveal kind="rise">
             {edit ? <textarea className="field min-h-[140px] text-xl" value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} aria-label="Project description" />
-              : <p className="t-serif text-[clamp(26px,3vw,36px)] leading-snug text-bone-100 pretty">{p.description || 'No description yet.'}</p>}
+              : <p className="text-xl leading-relaxed text-bone-100 pretty">{p.description || 'No description yet.'}</p>}
           </Reveal>
           <Reveal kind="blur" className="rounded-[26px] border border-white/[0.08] bg-ink-900/50 p-6">
-            <div className="flex items-baseline justify-between"><p className="text-lg font-semibold">Progress</p><p className="t-serif text-6xl tabular text-bone-50">{Math.round(st.ratio * 100)}%</p></div>
+            <div className="flex items-baseline justify-between"><p className="text-lg font-semibold">Progress</p><p className="t-num text-6xl text-bone-50">{Math.round(st.ratio * 100)}%</p></div>
             <InkProgress value={st.ratio} className="mt-4" height={10} />
             <div className="mt-6 grid grid-cols-3 gap-4 text-center">
-              <div><p className="t-serif text-4xl tabular">{st.total}</p><p className="text-sm text-bone-400">tasks</p></div>
-              <div><p className="t-serif text-4xl tabular">{st.done}</p><p className="text-sm text-bone-400">sealed</p></div>
-              <div><p className="t-serif text-4xl tabular">{msDone}/{p.milestones.length}</p><p className="text-sm text-bone-400">milestones</p></div>
+              <div><p className="t-num text-4xl">{st.total}</p><p className="text-sm text-bone-400">tasks</p></div>
+              <div><p className="t-num text-4xl">{st.done}</p><p className="text-sm text-bone-400">sealed</p></div>
+              <div><p className="t-num text-4xl">{msDone}/{p.milestones.length}</p><p className="text-sm text-bone-400">milestones</p></div>
             </div>
           </Reveal>
         </div>
@@ -112,7 +112,7 @@ export default function ProjectDetail() {
                       {m.done && <Check size={20} className="text-ink-950" strokeWidth={3} />}
                     </button>
                     <p className={cn('mt-4 text-lg font-semibold', m.done ? 'text-bone-400 line-through' : 'text-bone-50')}>{m.title}</p>
-                    <p className="t-hand text-2xl text-bone-400">{format(new Date(m.date), 'd MMM')}</p>
+                    <p className="text-base font-semibold text-bone-400">{format(new Date(m.date), 'd MMM')}</p>
                   </div>
                 ))}
               </div>
@@ -145,7 +145,7 @@ export default function ProjectDetail() {
           <ul className="mt-8 space-y-3">
             {history.length === 0 && <li className="text-bone-400">Nothing has happened here yet.</li>}
             {history.map(a => (
-              <li key={a.id} className="flex items-center gap-3"><Avatar id={a.user} size={30} /><p className="t-hand flex-1 text-[26px] text-bone-100"><b className="font-semibold">{users[a.user].name}</b> {a.text}</p><span className="text-sm text-bone-500">{formatDistanceToNow(new Date(a.at), { addSuffix: true })}</span></li>
+              <li key={a.id} className="flex items-center gap-3"><Avatar id={a.user} size={30} /><p className="flex-1 text-base text-bone-100"><b className="font-semibold">{users[a.user].name}</b> {a.text}</p><span className="text-sm text-bone-500">{formatDistanceToNow(new Date(a.at), { addSuffix: true })}</span></li>
             ))}
           </ul>
         </section>

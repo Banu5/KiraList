@@ -283,11 +283,17 @@ export const useStore = create<State>()(
     },
     {
       name: 'kiralist.v1',
-      version: 2,
-      // v1 shipped with sample data; v2 starts every notebook blank
+      version: 3,
+      // v1 shipped with sample data; v2 starts every notebook blank; v3 gives Banis the L and Hex the N
       migrate: (persisted, version) => {
         const p = (persisted ?? {}) as Partial<State>
         if (version < 2) return { ...p, ...emptyData(), currentUser: null } as State
+        if (version < 3 && p.users) {
+          p.users = {
+            banis: { ...p.users.banis, portrait: 'L', sigil: 'L' },
+            hex: { ...p.users.hex, portrait: 'N', sigil: 'N' },
+          }
+        }
         return p as State
       },
     },

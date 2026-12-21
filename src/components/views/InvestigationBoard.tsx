@@ -200,7 +200,7 @@ export function InvestigationBoard({ tasks }: { tasks: Task[] }) {
                 <div className="mt-2 aspect-[4/3] overflow-hidden rounded-sm border-[6px] border-[#f3ecdc] shadow-md" style={{ transform: 'rotate(-2deg)' }}>
                   <img src={IMG[p.cover as keyof typeof IMG] ?? IMG.cologne} alt="" className="h-full w-full object-cover grade-mono" draggable={false} />
                 </div>
-                <p className="t-type mt-3 text-2xl leading-tight">{p.name}</p>
+                <p className="mt-3 text-2xl font-bold leading-tight tracking-tight">{p.name}</p>
                 {p.deadline && <p className="t-type mt-1 text-base text-[#6b5236]">DUE {format(new Date(p.deadline), 'dd MMM yyyy').toUpperCase()}</p>}
                 <span className="t-jp absolute bottom-3 right-3 grid h-12 w-12 place-items-center rounded-md border-2 border-[#9c1020] text-2xl text-[#9c1020]" style={{ transform: 'rotate(-10deg)' }}>{p.kanji}</span>
               </div>
@@ -218,7 +218,7 @@ export function InvestigationBoard({ tasks }: { tasks: Task[] }) {
                     <span className="t-type text-sm" style={{ color: over ? '#b0101f' : '#6b5a48' }}>{t.dueDate ? format(new Date(t.dueDate), 'dd.MM') : 'NO DATE'}{over ? ' · LATE' : ''}</span>
                     <span className="t-jp grid h-8 w-8 shrink-0 place-items-center rounded border-2 text-base" style={{ borderColor: PRIORITY[t.priority].color === '#c9c0ae' ? '#6b5a48' : PRIORITY[t.priority].color, color: t.priority === 'fatal' ? '#b0101f' : '#4a3d30', transform: 'rotate(6deg)' }}>{PRIORITY[t.priority].kanji}</span>
                   </div>
-                  <p className="t-type mt-2 text-[19px] leading-snug">{t.title}</p>
+                  <p className="mt-2 text-lg font-semibold leading-snug">{t.title}</p>
                   <div className="mt-3 flex gap-1.5">
                     {t.assignees.map(a => <span key={a} className="t-hand rounded-full px-2 text-xl leading-tight" style={{ background: `${USERS_META[a].color}2a`, color: USERS_META[a].deep }}>{users[a].name}</span>)}
                   </div>

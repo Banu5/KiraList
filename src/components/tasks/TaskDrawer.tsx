@@ -20,7 +20,7 @@ function Section({ title, children, right }: { title: string; children: React.Re
   return (
     <section className="border-t border-white/[0.07] px-6 py-6 md:px-8">
       <div className="mb-4 flex items-center justify-between gap-4">
-        <h3 className="t-serif text-2xl font-semibold text-bone-50">{title}</h3>
+        <h3 className="text-xl font-bold text-bone-50">{title}</h3>
         {right}
       </div>
       {children}
@@ -100,7 +100,7 @@ function Body({ task }: { task: Task }) {
             onBlur={() => title.trim() && title !== task.title && update(task.id, { title: title.trim() }, `renamed a task to "${title.trim()}"`)}
             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLTextAreaElement).blur() } }}
             aria-label="Task title"
-            className={cn('t-serif w-full resize-none bg-transparent text-[34px] font-semibold leading-tight outline-none [field-sizing:content] md:text-[40px]', done ? 'text-bone-400 line-through decoration-[color:var(--accent)] decoration-2' : 'text-bone-50')}
+            className={cn('w-full resize-none bg-transparent text-[30px] font-bold leading-tight tracking-tight outline-none [field-sizing:content] md:text-[34px]', done ? 'text-bone-400 line-through decoration-[color:var(--accent)] decoration-2' : 'text-bone-50')}
           />
         </div>
         <div className="relative mt-6 flex flex-wrap gap-2.5">
@@ -230,7 +230,7 @@ function Body({ task }: { task: Task }) {
           {task.checklist.map(c => (
             <li key={c.id} className="group flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-white/[0.03]">
               <InkCheck checked={c.done} size={26} label={`Check ${c.text}`} onChange={v => set({ checklist: task.checklist.map(x => x.id === c.id ? { ...x, done: v } : x) })} />
-              <span className={cn('t-hand flex-1 text-2xl', c.done && 'text-bone-500 line-through')}>{c.text}</span>
+              <span className={cn('flex-1 text-lg font-medium', c.done && 'text-bone-500 line-through')}>{c.text}</span>
               <button aria-label="Remove item" className="grid h-9 w-9 place-items-center rounded-lg text-bone-500 opacity-0 transition-opacity hover:text-blood-300 group-hover:opacity-100" onClick={() => set({ checklist: task.checklist.filter(x => x.id !== c.id) })}><X size={16} /></button>
             </li>
           ))}
@@ -241,7 +241,7 @@ function Body({ task }: { task: Task }) {
         </form>
       </Section>
 
-      <Section title="Time" right={<span className="t-serif text-3xl text-bone-50 tabular">{fmtMins(mins)}{task.estimateMins ? <span className="text-xl text-bone-400"> / {fmtMins(task.estimateMins)}</span> : null}</span>}>
+      <Section title="Time" right={<span className="t-num text-3xl text-bone-50">{fmtMins(mins)}{task.estimateMins ? <span className="text-xl text-bone-400"> / {fmtMins(task.estimateMins)}</span> : null}</span>}>
         {task.timeLogs.length === 0 ? <p className="text-bone-400">No time recorded yet. Press Track time when you begin.</p> : (
           <ul className="space-y-2">
             {task.timeLogs.slice(-5).reverse().map((l, i) => {
@@ -267,7 +267,7 @@ function Body({ task }: { task: Task }) {
               <button aria-label={`Remove ${a.name}`} className="grid h-9 w-9 place-items-center rounded-lg text-bone-500 hover:text-blood-300" onClick={() => set({ attachments: task.attachments.filter(x => x.id !== a.id) })}><X size={16} /></button>
             </div>
           ))}
-          <p className="t-hand col-span-full py-2 text-center text-2xl text-bone-500">Drop files here, or press Attach</p>
+          <p className="col-span-full py-2 text-center text-base text-bone-400">Drop files here, or press Attach</p>
         </div>
       </Section>
 

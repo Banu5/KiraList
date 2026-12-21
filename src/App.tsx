@@ -87,12 +87,13 @@ function TransitionRoutes() {
 
 function Shell() {
   usePointerGlow()
+  const home = useLocation().pathname === '/'
   return (
     <div className="relative">
       <Sidebar />
       <div className="app-main min-h-[100dvh]">
         <Topbar />
-        <main id="main" className="relative pb-32 md:pb-16">
+        <main id="main" className={home ? 'relative pb-32 md:pb-16 fit:pb-0' : 'relative pb-32 md:pb-16'}>
           <TransitionRoutes />
         </main>
       </div>

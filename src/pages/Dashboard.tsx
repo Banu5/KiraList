@@ -1,23 +1,20 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { addDays, eachDayOfInterval, endOfMonth, endOfWeek, format, formatDistanceToNow, isSameDay, isSameMonth, isToday, startOfDay, startOfMonth, startOfWeek, subDays } from 'date-fns'
-import { ArrowRight, ArrowDown, Crosshair, Users } from 'lucide-react'
+import { addDays, format, formatDistanceToNowStrict, isSameDay, isToday, isTomorrow, startOfDay, startOfWeek, subDays } from 'date-fns'
+import { ArrowUpRight, Pause, Play, Plus, RotateCcw, Users } from 'lucide-react'
 import { useStore, other } from '@/store/useStore'
 import { useUI } from '@/store/useUI'
-import { gsap, useGSAP, SplitText, reducedMotion } from '@/lib/gsap'
-import { ACHIEVEMENTS, IMG, USERS_META } from '@/lib/constants'
-import { mine, isOverdue, isDueToday, greeting, byPriority, byDue, dueLabel } from '@/lib/tasks'
+import { useTimer, remainingMs } from '@/store/useTimer'
+import { gsap, useGSAP, reducedMotion } from '@/lib/gsap'
+import { IMG, USERS_META } from '@/lib/constants'
+import { mine, isOverdue, isDueToday, greeting, byPriority, byDue, dueLabel, fmtMins } from '@/lib/tasks'
 import { cn } from '@/lib/utils'
-import type { UserId } from '@/types'
-import { Avatar, EmptyState, Handwritten, InkProgress, PrioritySeal, Reveal, SectionTitle } from '@/components/kit'
-import { TaskRow, useOpenTask } from '@/components/tasks/TaskBits'
-import { Feathers } from '@/components/fx/Feathers'
-import ScrollVelocity from '@/components/bits/ScrollVelocity'
-import ScrollReveal from '@/components/bits/ScrollReveal'
-import CountUp from '@/components/bits/CountUp'
-import SpotlightCard from '@/components/bits/SpotlightCard'
+import type { Task } from '@/types'
+import { Avatar, InkCheck, InkProgress, PrioritySeal } from '@/components/kit'
+import { useOpenTask, useSeal } from '@/components/tasks/TaskBits'
+import { durFor, fmtClock } from '@/components/fx/FocusTicker'
 
-const DAY_KANJI = ['日', '月', '火', '水', '木', '金', '土']
+/* ---------- shared pieces ---------- */
 
 function heroImage(h: number) {
   if (h >= 5 && h < 12) return IMG.cologne
@@ -26,18 +23,131 @@ function heroImage(h: number) {
   return IMG.tokyo_rain_lamp
 }
 
-function Clock() {
-  const [now, setNow] = useState(new Date())
-  useEffect(() => { const i = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(i) }, [])
+function useNow(every = 60000) {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => { const i = setInterval(() => setNow(new Date()), every); return () => clearInterval(i) }, [every])
+  return now
+}
+
+const timeOf = (iso: string) => (format(new Date(iso), 'HH:mm') === '00:00' ? '' : format(new Date(iso), 'HH:mm'))
+
+function Widget({ title, kanji, action, className, children }: { title: string; kanji: string; action?: ReactNode; className?: string; children: ReactNode }) {
   return (
-    <div className="flex items-baseline gap-1 t-serif text-bone-50 tabular" aria-label={`Time ${format(now, 'HH:mm')}`}>
-      <span className="text-6xl font-medium md:text-7xl">{format(now, 'HH')}</span>
-      <span className="animate-[flicker_2s_infinite_steps(1)] text-5xl text-[color:var(--accent)] md:text-6xl">:</span>
-      <span className="text-6xl font-medium md:text-7xl">{format(now, 'mm')}</span>
-      <span className="ml-2 text-3xl text-bone-400">{format(now, 'ss')}</span>
+    <section aria-label={title} className={cn('dw @container flex min-h-0 flex-col overflow-hidden rounded-[22px] border border-white/[0.07] bg-ink-900/80 backdrop-blur-md', className)}>
+      <header className="flex shrink-0 items-center justify-between gap-3 px-5 pb-2 pt-4">
+        <h2 className="flex min-w-0 items-center gap-2.5 text-lg font-bold text-bone-50">
+          <span className="t-jp text-xl leading-none text-[color:var(--accent-soft)]" aria-hidden>{kanji}</span>
+          <span className="truncate">{title}</span>
+        </h2>
+        {action}
+      </header>
+      <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+    </section>
+  )
+}
+
+/** Jump to the full page. In a narrow widget only the arrow shows, so the title keeps its room. */
+function WidgetLink({ to, children }: { to: string; children: string }) {
+  return (
+    <Link to={to} aria-label={`Open ${children}`} title={children} className="inline-flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center gap-1 rounded-lg px-2 py-1 text-sm font-semibold text-bone-300 transition-colors hover:bg-white/[0.06] hover:text-bone-50">
+      <span className="hidden @min-[300px]:inline">{children}</span><ArrowUpRight size={17} />
+    </Link>
+  )
+}
+
+/** Long lists scroll inside their widget, so the dashboard itself never has to. */
+function ScrollArea({ children, className }: { children: ReactNode; className?: string }) {
+  return <div data-lenis-prevent className={cn('dw-scroll max-h-[min(60dvh,440px)] min-h-0 flex-1 overflow-y-auto fit:max-h-none', className)}>{children}</div>
+}
+
+function EmptyNote({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
+  return (
+    <div className="grid h-full min-h-[120px] place-content-center px-4 py-6 text-center">
+      <p className="text-lg font-bold text-bone-100">{title}</p>
+      <p className="mx-auto mt-1 max-w-[32ch] text-base text-bone-400 pretty">{body}</p>
+      {action}
     </div>
   )
 }
+
+function GroupLabel({ children, tone = 'text-bone-400' }: { children: ReactNode; tone?: string }) {
+  return <p className={cn('px-2.5 pb-1 pt-2.5 text-sm font-bold', tone)}>{children}</p>
+}
+
+/** One compact task line: tick it off right here, or click to open the full page. */
+function MiniTask({ task, late = false, showDue = false }: { task: Task; late?: boolean; showDue?: boolean }) {
+  const seal = useSeal()
+  const open = useOpenTask()
+  const projects = useStore(s => s.projects)
+  const done = task.status === 'done'
+  const project = projects.find(p => p.id === task.projectId)
+  const when = late ? `Late · ${dueLabel(task.dueDate)}` : showDue ? dueLabel(task.dueDate) : task.dueDate ? timeOf(task.dueDate) : ''
+  const meta = [when, project?.name].filter(Boolean).join(' · ')
+  return (
+    <div
+      role="button" tabIndex={0} data-cursor
+      onClick={() => open(task.id)}
+      onKeyDown={e => { if (e.key === 'Enter') open(task.id) }}
+      className="group flex items-center gap-3 rounded-xl px-2.5 py-2 transition-colors hover:bg-white/[0.045]"
+    >
+      <InkCheck checked={done} size={26} label={`Complete ${task.title}`} onChange={(v, el) => seal(task, v, el)} />
+      <div className="min-w-0 flex-1">
+        <p className={cn('truncate text-base font-semibold leading-snug', done ? 'text-bone-500 line-through decoration-[color:var(--accent)]' : 'text-bone-50')}>{task.title}</p>
+        {meta && <p className={cn('truncate text-sm font-medium', late ? 'text-blood-400' : 'text-bone-400')}>{meta}</p>}
+      </div>
+      {task.scope === 'shared' && (task.assignees.length === 1
+        ? <Avatar id={task.assignees[0]} size={24} />
+        : <span className="t-jp shrink-0 text-lg leading-none text-gold-400" title="Shared by both of you">契</span>)}
+      <PrioritySeal p={task.priority} size={24} />
+    </div>
+  )
+}
+
+/* ---------- header: greeting and the four numbers that matter ---------- */
+
+function Header() {
+  const me = useStore(s => s.currentUser)!
+  const user = useStore(s => s.users[me])
+  const tasks = useStore(s => s.tasks)
+  const focus = useStore(s => s.focus)
+  const weekStartsOn = useStore(s => s.prefs.weekStartsOn)
+  const now = useNow()
+  const my = mine(tasks, me)
+  const weekStart = startOfWeek(now, { weekStartsOn })
+  const sealedWeek = my.filter(t => t.completedAt && t.completedBy === me && new Date(t.completedAt) >= weekStart).length
+  const open = my.filter(t => t.status !== 'done').length
+  const late = my.filter(isOverdue).length
+  const focusToday = focus.filter(f => f.user === me && f.kind === 'focus' && isToday(new Date(f.startedAt))).reduce((a, f) => a + f.minutes, 0)
+
+  const stats: { label: string; to: string; value: ReactNode; tone?: string }[] = [
+    { label: 'Sealed this week', to: '/analytics', value: sealedWeek },
+    { label: 'Open tasks', to: '/tasks', value: open },
+    { label: 'Late', to: '/tasks', value: late, tone: late ? 'text-blood-400' : undefined },
+    { label: 'Focus today', to: '/focus', value: fmtMins(focusToday) },
+  ]
+
+  return (
+    <header className="flex shrink-0 flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+      <div className="dh-in min-w-0">
+        <p className="text-base font-semibold text-bone-300">{format(now, 'EEEE, d MMMM')}</p>
+        <h1 className="mt-1 flex flex-wrap items-baseline gap-x-3 leading-none">
+          <span className="text-[clamp(24px,2.2vw,30px)] font-bold tracking-tight text-bone-100">{greeting(now)},</span>
+          <span className="t-gothic text-[clamp(46px,4.4vw,64px)] text-bone-50" style={{ textShadow: '0 10px 40px rgba(0,0,0,0.6)' }}>{user.name}</span>
+        </h1>
+      </div>
+      <nav aria-label="At a glance" className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:flex">
+        {stats.map(s => (
+          <Link key={s.label} to={s.to} className="dh-in group rounded-2xl border border-white/[0.07] bg-ink-900/70 px-4 py-2.5 backdrop-blur-md transition-colors hover:border-white/20 lg:min-w-[124px]">
+            <span className={cn('t-num block text-[28px]', s.tone ?? 'text-bone-50')}>{s.value}</span>
+            <span className="mt-1 block text-sm font-semibold text-bone-400 transition-colors group-hover:text-bone-200">{s.label}</span>
+          </Link>
+        ))}
+      </nav>
+    </header>
+  )
+}
+
+/* ---------- today ---------- */
 
 function QuickLine() {
   const addTask = useStore(s => s.addTask)
@@ -51,498 +161,332 @@ function QuickLine() {
       onSubmit={e => {
         e.preventDefault()
         if (!v.trim()) { setBad(true); return }
-        const t = addTask({ title: v.trim(), scope: shared ? 'shared' : 'personal', assignees: shared ? [me, other(me)] : [me], dueDate: new Date(new Date().setHours(20, 0, 0, 0)).toISOString() })
-        toast({ kind: 'success', title: 'Written for today', body: t.title })
+        const t = addTask({ title: v.trim(), scope: shared ? 'shared' : 'personal', assignees: shared ? [me, other(me)] : [me], dueDate: startOfDay(new Date()).toISOString() })
+        toast({ kind: 'success', title: shared ? 'Written for both of you' : 'Written for today', body: t.title })
         setV('')
       }}
-      className="group relative flex items-center gap-3 border-b-2 border-bone-100/25 pb-2 transition-colors focus-within:border-[color:var(--accent)]"
+      className={cn('flex items-center gap-2 rounded-2xl border bg-ink-950/60 py-1.5 pl-4 pr-1.5 transition-colors focus-within:border-[color:var(--accent)]', bad ? 'animate-[ink-shake_0.45s] border-blood-500' : 'border-white/10')}
     >
-      <span className="t-jp text-2xl text-[color:var(--accent-soft)]">記</span>
-      <input value={v} onChange={e => { setV(e.target.value); setBad(false) }} aria-invalid={bad} aria-label="Quick task for today"
-        placeholder="Today's task" className={cn('t-hand w-full bg-transparent text-[30px] text-bone-50 outline-none placeholder:text-bone-400/80 md:text-[34px]', bad && 'animate-[ink-shake_0.45s]')} />
-      <button type="button" onClick={() => setShared(s => !s)} aria-pressed={shared} className={cn('chip shrink-0 transition-all', shared && 'border-bone-200/40 text-bone-50')} style={shared ? { background: 'linear-gradient(90deg, rgba(212,22,44,0.25), rgba(196,154,76,0.25))' } : undefined}>
+      <input value={v} onChange={e => { setV(e.target.value); setBad(false) }} aria-invalid={bad} aria-label="New task for today"
+        placeholder="Add a task" className="min-w-0 flex-1 bg-transparent py-1.5 text-base font-semibold text-bone-50 outline-none placeholder:font-medium placeholder:text-bone-500" />
+      <button type="button" onClick={() => setShared(s => !s)} aria-pressed={shared} title={shared ? 'Shared with both of you' : 'Only for you'}
+        className={cn('chip shrink-0 transition-all', shared && 'border-bone-200/40 text-bone-50')} style={shared ? { background: 'linear-gradient(90deg, rgba(212,22,44,0.25), rgba(196,154,76,0.25))' } : undefined}>
         <Users size={15} />{shared ? 'Shared' : 'Just me'}
       </button>
+      <button type="submit" aria-label="Add task" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-ink-950 transition-transform active:scale-95" style={{ background: 'var(--accent)' }}><Plus size={20} /></button>
     </form>
   )
 }
 
-function Hero() {
+function TodayWidget({ className }: { className?: string }) {
+  const me = useStore(s => s.currentUser)!
+  const tasks = useStore(s => s.tasks)
+  const my = mine(tasks, me)
+  const late = my.filter(isOverdue).sort(byDue)
+  const today = my.filter(isDueToday).sort((a, b) => (a.status === 'done' ? 1 : 0) - (b.status === 'done' ? 1 : 0) || byPriority(a, b))
+  const done = today.filter(t => t.status === 'done').length
+
+  return (
+    <Widget title="Today" kanji="今" className={className} action={<WidgetLink to="/tasks">All tasks</WidgetLink>}>
+      <div className="px-4"><QuickLine /></div>
+      <div className="flex items-center gap-3 px-5 pb-1 pt-3">
+        <InkProgress value={today.length ? done / today.length : 0} height={6} className="flex-1" />
+        <span className="shrink-0 text-sm font-semibold text-bone-300"><span className="t-num text-base text-bone-50">{done}</span> of <span className="t-num text-base text-bone-50">{today.length}</span> sealed</span>
+      </div>
+      <ScrollArea className="px-2 pb-5">
+        {late.length > 0 && (
+          <>
+            <GroupLabel tone="text-blood-400">Late · {late.length}</GroupLabel>
+            {late.map(t => <MiniTask key={t.id} task={t} late />)}
+            <GroupLabel>Due today</GroupLabel>
+          </>
+        )}
+        {today.map(t => <MiniTask key={t.id} task={t} />)}
+        {late.length === 0 && today.length === 0 && <EmptyNote title="Nothing due today" body="Add something above, or enjoy the quiet." />}
+        {late.length > 0 && today.length === 0 && <p className="px-2.5 py-1.5 text-base text-bone-400">Nothing else is due today.</p>}
+      </ScrollArea>
+    </Widget>
+  )
+}
+
+/* ---------- focus ---------- */
+
+function FocusWidget({ className }: { className?: string }) {
   const me = useStore(s => s.currentUser)!
   const user = useStore(s => s.users[me])
   const tasks = useStore(s => s.tasks)
-  const ref = useRef<HTMLElement>(null)
-  const now = new Date()
-  const my = mine(tasks, me)
-  const dueToday = my.filter(t => t.status !== 'done' && isDueToday(t)).length
-  const overdue = my.filter(isOverdue).length
-  const sealedToday = my.filter(t => t.completedAt && isToday(new Date(t.completedAt))).length
-  const night = now.getHours() >= 21 || now.getHours() < 5
+  const focus = useStore(s => s.focus)
+  const t = useTimer()
+  const [, tick] = useState(0)
+  useEffect(() => {
+    if (!t.running) return
+    const i = setInterval(() => tick(x => x + 1), 500)
+    return () => clearInterval(i)
+  }, [t.running])
 
-  useGSAP(() => {
-    if (reducedMotion()) return
-    const q = gsap.utils.selector(ref)
-    const split = new SplitText(q('.hero-name'), { type: 'chars' })
-    const tl = gsap.timeline({ delay: 0.45 })
-    tl.from(q('.hero-img'), { scale: 1.3, filter: 'blur(16px)', duration: 2.2, ease: 'ink' })
-      .from(q('.hero-date'), { y: 20, opacity: 0, duration: 0.8 }, 0.3)
-      .from(q('.hero-greet'), { yPercent: 100, opacity: 0, duration: 0.9 }, 0.4)
-      .from(split.chars, { yPercent: 120, rotate: 12, opacity: 0, stagger: 0.05, duration: 1.1, ease: 'ink' }, 0.5)
-      .from(q('.hero-side > *'), { y: 30, opacity: 0, stagger: 0.1, duration: 0.9 }, 0.9)
-      .from(q('.hero-cue'), { opacity: 0, duration: 1 }, 1.6)
-    // scroll: the page tears away, letters drift apart
-    gsap.to(q('.hero-img'), { scale: 1.15, yPercent: 12, filter: 'blur(6px) brightness(0.6)', ease: 'none', scrollTrigger: { trigger: ref.current, start: 'top top', end: 'bottom top', scrub: true } })
-    gsap.to(split.chars, { yPercent: i => -40 - (i % 3) * 30, xPercent: i => (i - split.chars.length / 2) * 14, opacity: 0, rotate: i => (i % 2 ? 1 : -1) * 18, ease: 'none', scrollTrigger: { trigger: ref.current, start: 'top top', end: 'bottom 20%', scrub: 0.6 } })
-    gsap.to(q('.hero-side'), { y: -80, opacity: 0, ease: 'none', scrollTrigger: { trigger: ref.current, start: '30% top', end: 'bottom top', scrub: true } })
-    return () => split.revert()
-  }, { scope: ref })
+  const dur = durFor(t.mode, user.focusMinutes, user.breakMinutes)
+  const left = remainingMs(t)
+  const progress = Math.min(1, Math.max(0, 1 - left / dur))
+  const color = t.mode === 'focus' ? 'var(--accent)' : '#c49a4c'
+  const current = tasks.find(x => x.id === t.taskId)
+  const todayMin = focus.filter(f => f.user === me && f.kind === 'focus' && isToday(new Date(f.startedAt))).reduce((a, f) => a + f.minutes, 0)
+  const C = 2 * Math.PI * 44
+  const toggle = () => (t.running ? t.pause() : t.start(dur))
 
   return (
-    <section ref={ref} className="relative -mt-[var(--topbar-h)] flex min-h-[94dvh] items-end overflow-hidden pt-[var(--topbar-h)]">
-      <div className="hero-img absolute inset-0">
-        <img src={heroImage(now.getHours())} alt="" className="h-full w-full object-cover grade" />
-      </div>
-      {night && <div className="pointer-events-none absolute inset-0 opacity-30" style={{ backgroundImage: 'linear-gradient(transparent 0 92%, rgba(235,228,214,0.35) 92% 100%), linear-gradient(transparent 0 95%, rgba(235,228,214,0.25) 95% 100%)', backgroundSize: '2px 90px, 3px 130px', backgroundPosition: '0 0, 37px 0', animation: 'rain 0.9s linear infinite', transform: 'rotate(8deg) scale(1.3)' }} />}
-      <div className="absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/55 to-ink-950/30" />
-      <div className="absolute inset-0 bg-gradient-to-r from-ink-950/80 via-transparent to-transparent" />
-      <Feathers density={0.35} mix={0.2} />
-
-      <div className="relative z-10 mx-auto grid w-full max-w-[1400px] gap-10 px-5 pb-16 md:px-10 lg:grid-cols-[1.35fr_1fr] lg:items-end lg:pb-20">
-        <div>
-          <p className="hero-date t-serif text-2xl italic text-bone-200 md:text-3xl">{format(now, 'EEEE, d MMMM yyyy')}</p>
-          <div className="overflow-hidden"><p className="hero-greet mt-4 text-2xl font-semibold text-bone-100 md:text-3xl">{greeting(now)},</p></div>
-          <h1 className="hero-name t-gothic mt-1 text-[clamp(84px,15vw,210px)] leading-[0.85]" style={{ color: 'var(--color-bone-50)', textShadow: '0 20px 60px rgba(0,0,0,0.6)' }}>{user.name}</h1>
-          <div className="mt-5 max-w-xl"><Handwritten text={user.motto || 'Write your fate.'} className="text-3xl md:text-4xl" color="var(--accent-soft)" delay={1.4} onView={false} /></div>
+    <Widget title="Focus" kanji="集" className={className} action={<WidgetLink to="/focus">Focus mode</WidgetLink>}>
+      <div className="flex flex-1 flex-col items-center justify-center gap-2.5 px-5 pb-3">
+        <div className="relative aspect-square w-[clamp(92px,13dvh,168px)] shrink-0">
+          <div className="pointer-events-none absolute -inset-[18%] rounded-full transition-opacity duration-700" style={{ opacity: t.running ? 1 : 0.55, background: `radial-gradient(closest-side, color-mix(in oklab, ${color} 30%, transparent), transparent)` }} />
+          <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden>
+            <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(235,228,214,0.1)" strokeWidth="3" />
+            <circle cx="50" cy="50" r="44" fill="none" stroke={color} strokeWidth="4" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * progress} style={{ transition: 'stroke-dashoffset 0.5s linear' }} />
+          </svg>
+          <div className="absolute inset-0 grid place-content-center text-center">
+            <span className="t-num text-[clamp(24px,3.2dvh,36px)] text-bone-50" role="timer" aria-live="off">{fmtClock(left)}</span>
+            <span className="mt-1 text-sm font-semibold text-bone-400">{t.mode === 'focus' ? 'Focus' : t.mode === 'short' ? 'Short break' : 'Long break'}</span>
+          </div>
         </div>
-        <div className="hero-side space-y-7">
-          <Clock />
-          <p className="t-serif text-2xl leading-snug text-bone-100 md:text-[28px] pretty">
-            Today the notebook holds <b className="t-gothic text-4xl text-[color:var(--accent-soft)]">{dueToday}</b> {dueToday === 1 ? 'task' : 'tasks'} for you
-            {overdue > 0 ? <>, <b className="t-gothic text-4xl text-blood-400">{overdue}</b> already late</> : ''}
-            , and <b className="t-gothic text-4xl text-bone-50">{sealedToday}</b> sealed so far.
-          </p>
-          <QuickLine />
+        {current && <p className="max-w-full truncate text-sm font-semibold text-bone-300">On: <span className="text-bone-100">{current.title}</span></p>}
+        <div className="flex items-center gap-2">
+          <button className="btn btn-primary h-11 min-w-[124px] rounded-full" onClick={toggle}>{t.running ? <><Pause size={18} />Pause</> : <><Play size={18} />{progress > 0.001 ? 'Resume' : 'Begin'}</>}</button>
+          <button className="btn btn-icon h-11 w-11 rounded-full" aria-label="Reset timer" onClick={() => t.reset(dur)}><RotateCcw size={18} /></button>
+        </div>
+        <div className="w-full max-w-[280px] [@media(min-width:1024px)_and_(max-height:780px)]:hidden">
+          <div className="mb-1.5 flex items-baseline justify-between gap-3 whitespace-nowrap text-sm font-semibold text-bone-400">
+            <span>Today</span>
+            <span><span className="t-num text-base text-bone-50">{todayMin}</span> of {user.dailyFocusTarget} min</span>
+          </div>
+          <InkProgress value={todayMin / user.dailyFocusTarget} height={5} />
         </div>
       </div>
-      <div className="hero-cue absolute bottom-5 left-1/2 z-10 hidden -translate-x-1/2 flex-col items-center gap-1 text-bone-300 md:flex">
-        <span className="t-hand text-2xl">turn the page</span>
-        <ArrowDown size={20} className="animate-bounce" />
-      </div>
-    </section>
+    </Widget>
   )
 }
 
-function Today() {
-  const me = useStore(s => s.currentUser)!
-  const tasks = useStore(s => s.tasks)
-  const openQuickAdd = useUI(s => s.openQuickAdd)
-  const open = useOpenTask()
-  const my = mine(tasks, me)
-  const today = my.filter(t => isDueToday(t)).sort((a, b) => (a.status === 'done' ? 1 : 0) - (b.status === 'done' ? 1 : 0) || byPriority(a, b))
-  const overdue = my.filter(isOverdue).sort(byDue)
-  const upcoming = my.filter(t => t.status !== 'done' && t.dueDate && new Date(t.dueDate) > addDays(startOfDay(new Date()), 1) && new Date(t.dueDate) < addDays(new Date(), 14)).sort(byDue).slice(0, 6)
-  const doneCount = today.filter(t => t.status === 'done').length
+/* ---------- the next seven days ---------- */
 
-  return (
-    <section className="mx-auto max-w-[1400px] px-5 py-20 md:px-10">
-      <div className="grid gap-10 xl:grid-cols-[1.4fr_1fr]">
-        <div>
-          <SectionTitle title="Today's page" kanji="今" note={`${doneCount} of ${today.length} sealed`} />
-          <Reveal kind="clip" className="ruled mt-8 rounded-[28px] border border-white/[0.07] bg-ink-900/60 p-3 md:p-5">
-            {today.length === 0 ? (
-              <EmptyState className="border-0" title="A blank page" body="Nothing is due today. Write something worth doing, or enjoy the quiet." action={<button className="btn btn-primary" onClick={() => openQuickAdd({ dueDate: new Date().toISOString() })}>Write for today</button>} />
-            ) : (
-              <Reveal kind="stagger" className="divide-y divide-white/[0.05]">
-                {today.map(t => <TaskRow key={t.id} task={t} showScope />)}
-              </Reveal>
-            )}
-          </Reveal>
-        </div>
-        <div className="space-y-10">
-          <div>
-            <SectionTitle title="Overdue" kanji="遅" note={overdue.length ? 'The ink is drying on these' : 'Nothing late. Clean hands.'} />
-            <Reveal kind="blur" className="relative mt-8 overflow-hidden rounded-[28px] border border-blood-800/50">
-              <img src={IMG.hand_apple} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30 grade" />
-              <div className="absolute inset-0 bg-gradient-to-br from-blood-900/90 via-ink-950/85 to-ink-950" />
-              <div className="relative p-3 md:p-4">
-                {overdue.length === 0 ? <p className="t-hand p-6 text-3xl text-bone-200">Every promise kept on time.</p> : overdue.slice(0, 5).map(t => <TaskRow key={t.id} task={t} />)}
-              </div>
-            </Reveal>
-          </div>
-          <div>
-            <SectionTitle title="Coming deadlines" kanji="刻" />
-            <Reveal kind="stagger" className="relative mt-8 space-y-1 pl-6 before:absolute before:bottom-3 before:left-[7px] before:top-3 before:w-px before:bg-gradient-to-b before:from-[color:var(--accent)] before:to-transparent">
-              {upcoming.length === 0 && <p className="text-bone-400">No deadlines in the next two weeks.</p>}
-              {upcoming.map(t => (
-                <button key={t.id} onClick={() => open(t.id)} className="group relative flex w-full items-center gap-4 rounded-xl py-2.5 pl-3 pr-2 text-left transition-colors hover:bg-white/[0.03]">
-                  <span className="absolute -left-[22px] h-3 w-3 rounded-full border-2 border-ink-950 transition-transform duration-500 group-hover:scale-150" style={{ background: 'var(--accent)' }} />
-                  <span className="w-24 shrink-0 text-sm font-bold text-bone-300">{dueLabel(t.dueDate)}</span>
-                  <span className="min-w-0 flex-1 truncate text-base font-semibold text-bone-100 transition-transform duration-500 group-hover:translate-x-1">{t.title}</span>
-                  <PrioritySeal p={t.priority} size={26} />
-                </button>
-              ))}
-            </Reveal>
-          </div>
-        </div>
-      </div>
-    </section>
-  )
-}
+type Item = { kind: 'task'; at: string; task: Task } | { kind: 'event'; at: string; id: string; title: string; allDay: boolean; shared: boolean }
 
-function WeekStrip() {
+function ComingUp({ className }: { className?: string }) {
   const me = useStore(s => s.currentUser)!
   const tasks = useStore(s => s.tasks)
   const events = useStore(s => s.events)
-  const open = useOpenTask()
-  const ref = useRef<HTMLElement>(null)
-  const track = useRef<HTMLDivElement>(null)
-  const days = eachDayOfInterval({ start: startOfDay(new Date()), end: addDays(startOfDay(new Date()), 6) })
-  const my = mine(tasks, me)
-  const art = [IMG.tokyo_bw, IMG.manga_cathedral, IMG.rose_light, IMG.tokyo_alley, IMG.manga_angel, IMG.gothic_interior, IMG.tokyo_fog]
-
-  useGSAP(() => {
-    if (reducedMotion()) return
-    const mm = gsap.matchMedia()
-    mm.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
-      const t = track.current!
-      const dist = () => t.scrollWidth - (ref.current!.querySelector('.ws-view') as HTMLElement).clientWidth
-      const tween = gsap.to(t, { x: () => -dist(), ease: 'none', scrollTrigger: { trigger: ref.current, start: 'top top', end: () => `+=${dist()}`, pin: true, scrub: 0.8, invalidateOnRefresh: true, anticipatePin: 1 } })
-      gsap.utils.toArray<HTMLElement>('.ws-art', ref.current).forEach(img => {
-        gsap.fromTo(img, { xPercent: -12 }, { xPercent: 12, ease: 'none', scrollTrigger: { trigger: img.parentElement, containerAnimation: tween, start: 'left right', end: 'right left', scrub: true } })
-      })
-      gsap.utils.toArray<HTMLElement>('.ws-panel', ref.current).forEach(p => {
-        gsap.from(p, { rotate: 3, y: 60, opacity: 0.2, ease: 'none', scrollTrigger: { trigger: p, containerAnimation: tween, start: 'left 95%', end: 'left 55%', scrub: true } })
-      })
-    })
-    return () => mm.revert()
-  }, { scope: ref })
+  const nav = useNavigate()
+  const [sel, setSel] = useState<number | null>(null)
+  const base = startOfDay(new Date())
+  const days = Array.from({ length: 7 }, (_, i) => addDays(base, i + 1))
+  const open = mine(tasks, me).filter(t => t.status !== 'done' && t.dueDate)
+  const evs = events.filter(e => e.owner === me || e.scope === 'shared')
+  const itemsFor = (d: Date): Item[] => [
+    ...evs.filter(e => isSameDay(new Date(e.start), d)).map(e => ({ kind: 'event' as const, at: e.allDay ? startOfDay(d).toISOString() : e.start, id: e.id, title: e.title, allDay: e.allDay, shared: e.scope === 'shared' })),
+    ...open.filter(t => isSameDay(new Date(t.dueDate!), d)).map(t => ({ kind: 'task' as const, at: t.dueDate!, task: t })),
+  ].sort((a, b) => a.at.localeCompare(b.at))
+  const byDay = days.map(itemsFor)
+  const total = byDay.reduce((a, l) => a + l.length, 0)
+  const shown = sel === null ? days.map((d, i) => i) : [sel]
 
   return (
-    <section ref={ref} className="relative overflow-hidden bg-ink-900/40 py-16 lg:flex lg:h-[100dvh] lg:flex-col lg:justify-center lg:py-0">
-      <div className="mx-auto w-full max-w-[1400px] px-5 md:px-10">
-        <SectionTitle title="The next seven days" kanji="週" note="read it like a manga, panel by panel" />
+    <Widget title="Coming up" kanji="刻" className={className} action={<WidgetLink to="/calendar">Calendar</WidgetLink>}>
+      <div role="group" aria-label="Show one day" className="grid shrink-0 grid-cols-7 gap-1 px-3 pb-1">
+        {days.map((d, i) => {
+          const on = sel === i
+          const n = byDay[i].length
+          return (
+            <button key={i} aria-pressed={on} aria-label={`${format(d, 'EEEE d MMMM')}, ${n} ${n === 1 ? 'item' : 'items'}`} onClick={() => setSel(on ? null : i)}
+              className={cn('flex flex-col items-center rounded-xl pb-1.5 pt-1 transition-colors', on ? 'text-ink-950' : 'text-bone-200 hover:bg-white/[0.06]')}
+              style={on ? { background: 'var(--accent)' } : undefined}>
+              <span className="text-sm font-semibold opacity-80">{format(d, 'EEEEEE')}</span>
+              <span className="t-num text-lg">{format(d, 'd')}</span>
+              <span className="mt-1 h-1.5 w-1.5 rounded-full" style={{ background: n ? (on ? 'var(--color-ink-950)' : 'var(--accent)') : 'transparent' }} />
+            </button>
+          )
+        })}
       </div>
-      <div className="ws-view mt-10 overflow-x-auto px-5 md:px-10 lg:overflow-visible" data-lenis-prevent-touch>
-        <div ref={track} className="flex w-max gap-5 pb-4 lg:gap-7">
-          {days.map((d, i) => {
-            const dayTasks = my.filter(t => t.dueDate && isSameDay(new Date(t.dueDate), d))
-            const dayEvents = events.filter(e => (e.owner === me || e.scope === 'shared') && isSameDay(new Date(e.start), d))
-            const today = i === 0
-            return (
-              <article key={i} className={cn('ws-panel group relative flex h-[min(64vh,560px)] w-[78vw] shrink-0 flex-col overflow-hidden border bg-ink-900 sm:w-[360px] lg:w-[400px]', today ? 'border-[color:var(--accent)]' : 'border-white/10')}
-                style={{ clipPath: i % 2 ? 'polygon(0 3%, 100% 0, 100% 100%, 0 97%)' : 'polygon(0 0, 100% 4%, 100% 96%, 0 100%)', borderRadius: 6 }}>
-                <div className="relative h-[42%] overflow-hidden">
-                  <img src={art[i % art.length]} alt="" className="ws-art absolute inset-0 h-full w-[124%] max-w-none object-cover grade-mono transition-transform duration-1000 group-hover:scale-105" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-ink-900 to-transparent" />
-                  <span className="t-jp absolute right-4 top-2 text-[92px] leading-none" style={{ color: today ? 'var(--accent)' : 'rgba(235,228,214,0.85)', textShadow: '0 4px 30px rgba(0,0,0,0.8)' }}>{DAY_KANJI[d.getDay()]}</span>
-                  <div className="absolute bottom-3 left-5">
-                    <p className="t-gothic text-5xl text-bone-50">{format(d, 'EEEE')}</p>
-                    <p className="text-base font-semibold text-bone-300">{today ? 'Today · ' : ''}{format(d, 'd MMMM')}</p>
-                  </div>
-                </div>
-                <div className="flex-1 space-y-2 overflow-hidden p-4">
-                  {dayEvents.slice(0, 5).map(e => (
-                    <div key={e.id} className="flex items-center gap-3 rounded-xl bg-white/[0.04] px-3 py-2.5">
-                      <span className="w-14 shrink-0 font-mono text-sm text-bone-300">{e.allDay ? 'All day' : format(new Date(e.start), 'HH:mm')}</span>
-                      <span className="truncate font-semibold text-bone-100">{e.title}</span>
-                      {e.scope === 'shared' && <span className="t-jp ml-auto text-base text-gold-400">契</span>}
-                    </div>
-                  ))}
-                  {dayTasks.slice(0, Math.max(0, 5 - dayEvents.length)).map(t => (
-                    <button key={t.id} onClick={() => open(t.id)} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-white/[0.05]">
-                      <PrioritySeal p={t.priority} size={24} />
-                      <span className={cn('truncate font-semibold', t.status === 'done' ? 'text-bone-500 line-through' : 'text-bone-100')}>{t.title}</span>
-                    </button>
-                  ))}
-                  {dayEvents.length + dayTasks.length > 5 && <Link to="/calendar" className="ink-link block px-3 pt-1 text-base font-semibold text-bone-300 hover:text-bone-50">{dayEvents.length + dayTasks.length - 5} more in the calendar</Link>}
-                  {dayEvents.length + dayTasks.length === 0 && <p className="t-hand pt-6 text-center text-3xl text-bone-500">an empty panel</p>}
-                </div>
-              </article>
-            )
-          })}
-          <div className="grid w-[60vw] shrink-0 place-items-center sm:w-[320px]">
-            <Link to="/calendar" className="group flex flex-col items-center gap-3 text-center">
-              <span className="t-gothic text-5xl text-bone-50 transition-colors group-hover:text-[color:var(--accent-soft)]">Open the calendar</span>
-              <span className="grid h-14 w-14 place-items-center rounded-full border border-white/20 transition-transform duration-500 group-hover:translate-x-2"><ArrowRight /></span>
-            </Link>
-          </div>
-        </div>
-      </div>
-    </section>
+      <ScrollArea className="px-2 pb-5">
+        {shown.map(i => {
+          const items = byDay[i]
+          if (!items.length && sel === null) return null
+          return (
+            <div key={i}>
+              <GroupLabel>{isTomorrow(days[i]) ? 'Tomorrow' : format(days[i], 'EEEE d MMMM')}</GroupLabel>
+              {items.length === 0 && <p className="px-2.5 py-1 text-base text-bone-500">Nothing planned.</p>}
+              {items.map(it => it.kind === 'task'
+                ? <MiniTask key={it.task.id} task={it.task} />
+                : (
+                  <button key={it.id} onClick={() => nav('/calendar')} className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-white/[0.045]">
+                    <span className="t-num w-[52px] shrink-0 text-base text-bone-300">{it.allDay ? 'All day' : format(new Date(it.at), 'HH:mm')}</span>
+                    <span className="min-w-0 flex-1 truncate text-base font-semibold text-bone-100">{it.title}</span>
+                    {it.shared && <span className="t-jp shrink-0 text-base text-gold-400" title="Shared event">契</span>}
+                  </button>
+                ))}
+            </div>
+          )
+        })}
+        {sel === null && total === 0 && <EmptyNote title="A clear week" body="No deadlines or events in the next seven days." />}
+      </ScrollArea>
+    </Widget>
   )
 }
 
-function Ledger() {
+/* ---------- the two of you ---------- */
+
+function Together({ className }: { className?: string }) {
   const me = useStore(s => s.currentUser)!
+  const users = useStore(s => s.users)
   const tasks = useStore(s => s.tasks)
-  const focus = useStore(s => s.focus)
-  const ref = useRef<HTMLDivElement>(null)
-  const my = mine(tasks, me)
-  const days = Array.from({ length: 7 }, (_, i) => subDays(startOfDay(new Date()), 6 - i))
-  const counts = days.map(d => my.filter(t => t.completedAt && t.completedBy === me && isSameDay(new Date(t.completedAt), d)).length)
-  const max = Math.max(4, ...counts)
-  const weekDone = counts.reduce((a, b) => a + b, 0)
-  const lastWeek = my.filter(t => t.completedAt && t.completedBy === me && new Date(t.completedAt) >= subDays(days[0], 7) && new Date(t.completedAt) < days[0]).length
-  const pending = my.filter(t => t.status !== 'done').length
-  const over = my.filter(isOverdue).length
-  const focusMins = focus.filter(f => f.user === me && f.kind === 'focus' && new Date(f.startedAt) >= days[0]).reduce((a, f) => a + f.minutes, 0)
-  const delta = weekDone - lastWeek
-
-  useGSAP(() => {
-    if (reducedMotion()) return
-    gsap.from(ref.current!.querySelectorAll('.bar'), { drawSVG: '0%', duration: 1.4, stagger: 0.08, ease: 'ink', scrollTrigger: { trigger: ref.current, start: 'top 75%', once: true } })
-    gsap.from(ref.current!.querySelectorAll('.bar-n'), { opacity: 0, y: 10, stagger: 0.08, delay: 0.6, scrollTrigger: { trigger: ref.current, start: 'top 75%', once: true } })
-  }, { scope: ref })
-
-  const rows: [string, number, string, string?][] = [
-    ['Sealed this week', weekDone, delta === 0 ? (weekDone ? 'same as last week' : 'the first seal is waiting') : delta > 0 ? `${delta} more than last week` : `${Math.abs(delta)} fewer than last week`],
-    ['Still unwritten', pending, 'open tasks across your lists'],
-    ['Overdue', over, over ? 'worth a look today' : 'none, well kept', over ? 'text-blood-400' : undefined],
-    ['Hours of focus', Math.round(focusMins / 6) / 10, 'in the last seven days'],
-  ]
+  const partner = other(me)
+  const theirs = mine(tasks, partner)
+  const theirToday = theirs.filter(t => isDueToday(t) && t.status !== 'done').length
+  const theirSealed = theirs.filter(t => t.completedAt && t.completedBy === partner && isToday(new Date(t.completedAt))).length
+  const shared = tasks.filter(t => t.scope === 'shared' && t.status !== 'done').sort(byDue)
 
   return (
-    <section className="mx-auto max-w-[1400px] px-5 py-24 md:px-10">
-      <SectionTitle title="The ledger" kanji="帳" note="how the week has gone" />
-      <div ref={ref} className="mt-12 grid gap-12 lg:grid-cols-[1fr_1.1fr]">
-        <div className="divide-y divide-white/[0.07] border-y border-white/[0.07]">
-          {rows.map(([label, n, note, tone]) => (
-            <div key={label} className="group flex items-baseline justify-between gap-6 py-6 transition-colors hover:bg-white/[0.015]">
-              <div>
-                <p className="text-lg font-semibold text-bone-100">{label}</p>
-                <p className="t-hand text-2xl text-bone-400">{note}</p>
+    <Widget title="Together" kanji="契" className={className} action={<WidgetLink to="/shared">Shared list</WidgetLink>}>
+      <div className="mx-4 mb-1 flex shrink-0 items-center gap-3 rounded-2xl bg-white/[0.035] p-3">
+        <Avatar id={partner} size={42} ring />
+        <div className="min-w-0">
+          <p className="truncate text-base font-bold" style={{ color: USERS_META[partner].soft }}>{users[partner].name}</p>
+          <p className="truncate text-sm font-medium text-bone-300">{theirToday} due today · {theirSealed} sealed today</p>
+        </div>
+      </div>
+      <ScrollArea className="px-2 pb-5">
+        <GroupLabel>Shared and open · {shared.length}</GroupLabel>
+        {shared.length === 0
+          ? <p className="px-2.5 py-1 text-base text-bone-400 pretty">Nothing shared yet. Switch the Today box to Shared to write a task for both of you.</p>
+          : shared.map(t => <MiniTask key={t.id} task={t} showDue />)}
+      </ScrollArea>
+    </Widget>
+  )
+}
+
+/* ---------- goals ---------- */
+
+function Promises({ className }: { className?: string }) {
+  const me = useStore(s => s.currentUser)!
+  const all = useStore(s => s.goals)
+  const nav = useNavigate()
+  const goals = all.filter(g => (g.owner === me || g.scope === 'shared') && !g.completedAt).sort((a, b) => b.progress / b.target - a.progress / a.target)
+  return (
+    <Widget title="Promises" kanji="誓" className={className} action={<WidgetLink to="/goals">Goals</WidgetLink>}>
+      <ScrollArea className="px-5 pb-5">
+        {goals.length === 0 ? (
+          <EmptyNote title="No promises yet" body="A goal is a promise to yourself, or to each other." action={<button className="btn btn-sm mx-auto mt-3" onClick={() => nav('/goals')}>Make a promise</button>} />
+        ) : (
+          <ul className="space-y-4 pt-1">
+            {goals.map(g => {
+              const pct = Math.round(Math.min(1, g.progress / g.target) * 100)
+              return (
+                <li key={g.id}>
+                  <button onClick={() => nav('/goals')} className="group w-full text-left">
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span className="truncate text-base font-semibold text-bone-100 transition-colors group-hover:text-bone-50">{g.title}</span>
+                      <span className="t-num shrink-0 text-lg text-bone-50">{pct}%</span>
+                    </span>
+                    <InkProgress value={pct / 100} height={6} className="mt-2" color={g.scope === 'shared' ? '#ebe4d6' : 'var(--accent)'} />
+                    <span className="mt-1.5 block truncate text-sm font-medium text-bone-400">{g.progress} of {g.target} {g.unit} · {g.horizon === 'long' ? 'long term' : g.horizon}{g.scope === 'shared' ? ' · shared' : ''}</span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </ScrollArea>
+    </Widget>
+  )
+}
+
+/* ---------- wide screens: the week in bars, and the latest entries ---------- */
+
+function WeekWidget({ className }: { className?: string }) {
+  const me = useStore(s => s.currentUser)!
+  const tasks = useStore(s => s.tasks)
+  const my = mine(tasks, me)
+  const days = Array.from({ length: 7 }, (_, i) => subDays(startOfDay(new Date()), 6 - i))
+  const sealedOn = (d: Date) => my.filter(t => t.completedAt && t.completedBy === me && isSameDay(new Date(t.completedAt), d)).length
+  const counts = days.map(sealedOn)
+  const total = counts.reduce((a, b) => a + b, 0)
+  const before = my.filter(t => t.completedAt && t.completedBy === me && new Date(t.completedAt) >= subDays(days[0], 7) && new Date(t.completedAt) < days[0]).length
+  const delta = total - before
+  const max = Math.max(3, ...counts)
+  return (
+    <Widget title="Last seven days" kanji="週" className={className} action={<WidgetLink to="/analytics">Analytics</WidgetLink>}>
+      <div className="flex flex-1 flex-col px-5 pb-4">
+        <p className="text-base font-medium text-bone-300">
+          <span className="t-num text-2xl text-bone-50">{total}</span> sealed · {delta === 0 ? (total ? 'same as the week before' : 'the first seal is waiting') : delta > 0 ? `${delta} more than the week before` : `${-delta} fewer than the week before`}
+        </p>
+        <div className="mt-3 flex min-h-[130px] flex-1 gap-2" role="img" aria-label={`Tasks sealed per day, oldest first: ${counts.join(', ')}`}>
+          {counts.map((c, i) => (
+            <div key={i} className="group flex flex-1 flex-col items-center gap-1.5" title={`${format(days[i], 'EEEE')}: ${c} sealed`}>
+              <span className={cn('t-num text-sm transition-opacity', i === 6 ? 'text-bone-50' : 'text-bone-300 opacity-0 group-hover:opacity-100')}>{c}</span>
+              <div className="flex w-full flex-1 items-end justify-center">
+                <span className="w-full max-w-[26px] rounded-[4px] transition-[filter] group-hover:brightness-125" style={{ height: `${Math.max(3, (c / max) * 100)}%`, background: i === 6 ? 'var(--accent)' : 'rgba(235,228,214,0.3)' }} />
               </div>
-              <span className={cn('t-serif text-6xl font-medium tabular transition-transform duration-500 group-hover:-translate-x-2 md:text-7xl', tone ?? 'text-bone-50')}>
-                <CountUp to={n} duration={1.6} decimals={n % 1 ? 1 : 0} />
-              </span>
+              <span className={cn('text-sm font-semibold', i === 6 ? 'text-bone-50' : 'text-bone-500')}>{format(days[i], 'EEEEEE')}</span>
             </div>
           ))}
         </div>
-        <div className="relative rounded-[28px] border border-white/[0.07] bg-ink-900/60 p-6 md:p-8">
-          <p className="text-lg font-semibold text-bone-100">Tasks sealed per day</p>
-          <svg viewBox="0 0 700 276" className="mt-10 w-full overflow-visible" role="img" aria-label={`Tasks completed in the last seven days: ${counts.join(', ')}`}>
-            {[0.25, 0.5, 0.75, 1].map(g => <line key={g} x1="0" x2="700" y1={260 - g * 220} y2={260 - g * 220} stroke="rgba(235,228,214,0.06)" strokeDasharray="4 8" />)}
-            {counts.map((c, i) => {
-              const x = 50 + i * 100
-              const h = Math.max(6, (c / max) * 220)
-              const today = i === 6
-              return (
-                <g key={i}>
-                  <line className="bar" x1={x} x2={x} y1={260} y2={260 - h} stroke={today ? 'var(--accent)' : 'rgba(235,228,214,0.75)'} strokeWidth="34" strokeLinecap="round" />
-                  <text className="bar-n" x={x} y={260 - h - 26} textAnchor="middle" fill={today ? 'var(--accent-soft)' : '#ebe4d6'} style={{ font: '600 36px var(--font-serif)' }}>{c}</text>
-                </g>
-              )
-            })}
-          </svg>
-          <div className="mt-3 grid grid-cols-7 text-center" aria-hidden>
-            {days.map((d, i) => (
-              <div key={i} className={i === 6 ? 'text-[color:var(--accent-soft)]' : 'text-bone-400'}>
-                <p className="t-jp text-xl leading-tight">{DAY_KANJI[d.getDay()]}</p>
-                <p className="text-sm font-semibold">{format(d, 'EEE')}</p>
-              </div>
-            ))}
-          </div>
-          <Link to="/analytics" className="ink-link mt-6 inline-flex items-center gap-2 font-semibold text-bone-200 hover:text-bone-50">See the full analysis <ArrowRight size={18} /></Link>
-        </div>
       </div>
-    </section>
+    </Widget>
   )
 }
 
-function GoalsAndCalendar() {
-  const me = useStore(s => s.currentUser)!
-  const goals = useStore(s => s.goals).filter(g => (g.owner === me || g.scope === 'shared') && !g.completedAt).slice(0, 4)
-  const tasks = useStore(s => s.tasks)
-  const events = useStore(s => s.events)
-  const ref = useRef<HTMLDivElement>(null)
-  const nav = useNavigate()
-  const now = new Date()
-  const grid = eachDayOfInterval({ start: startOfWeek(startOfMonth(now), { weekStartsOn: 1 }), end: endOfWeek(endOfMonth(now), { weekStartsOn: 1 }) })
-  const my = mine(tasks, me)
-
-  useGSAP(() => {
-    if (reducedMotion()) return
-    gsap.from(ref.current!.querySelector('.today-ring'), { drawSVG: '0%', duration: 1.2, ease: 'quill', scrollTrigger: { trigger: ref.current, start: 'top 70%', once: true } })
-    gsap.from(ref.current!.querySelectorAll('.cal-cell'), { opacity: 0, scale: 0.6, stagger: { each: 0.012, from: 'start', grid: 'auto' }, duration: 0.5, scrollTrigger: { trigger: ref.current, start: 'top 75%', once: true } })
-  }, { scope: ref })
-
-  return (
-    <section className="mx-auto max-w-[1400px] px-5 py-20 md:px-10">
-      <div ref={ref} className="grid gap-12 lg:grid-cols-2">
-        <div>
-          <SectionTitle title="Promises in progress" kanji="誓" />
-          <div className="mt-8 space-y-4">
-            {goals.length === 0 && (
-              <EmptyState title="No promises yet" body="A goal is a promise to yourself, or to each other. Write the first one." img="feather_swirl"
-                action={<button className="btn btn-primary" onClick={() => nav('/goals')}>Make a promise</button>} />
-            )}
-            {goals.map((g, i) => (
-              <Reveal key={g.id} kind={i % 2 ? 'skew' : 'rise'} delay={i * 0.05}>
-                <button onClick={() => nav('/goals')} className="group w-full rounded-2xl border border-white/[0.07] bg-ink-900/50 p-5 text-left transition-all duration-500 hover:-translate-y-1 hover:border-white/20">
-                  <div className="flex items-center justify-between gap-4">
-                    <p className="text-lg font-semibold text-bone-50">{g.title}</p>
-                    <span className="t-serif text-3xl tabular text-bone-100">{Math.round((g.progress / g.target) * 100)}%</span>
-                  </div>
-                  <p className="mb-3 text-sm text-bone-400">{g.progress} of {g.target} {g.unit} · {g.horizon === 'long' ? 'long term' : g.horizon}{g.scope === 'shared' ? ' · shared' : ''}</p>
-                  <InkProgress value={g.progress / g.target} color={g.scope === 'shared' ? '#ebe4d6' : 'var(--accent)'} />
-                </button>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-        <div>
-          <SectionTitle title={format(now, 'MMMM')} kanji="暦" note="circled in red: today" />
-          <div className="mt-8 rounded-[28px] border border-white/[0.07] bg-ink-900/50 p-5 md:p-7">
-            <div className="grid grid-cols-7 gap-1 text-center">
-              {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => <span key={d} className="pb-2 text-sm font-bold text-bone-500">{d}</span>)}
-              {grid.map(d => {
-                const dl = my.filter(t => t.dueDate && t.status !== 'done' && isSameDay(new Date(t.dueDate), d)).length
-                const ev = events.filter(e => (e.owner === me || e.scope === 'shared') && isSameDay(new Date(e.start), d)).length
-                const today = isToday(d)
-                return (
-                  <button key={d.toISOString()} onClick={() => nav('/calendar')} className={cn('cal-cell relative grid aspect-square place-items-center rounded-xl text-lg font-semibold transition-colors hover:bg-white/[0.06]', !isSameMonth(d, now) && 'text-bone-500/50', today && 'text-bone-50')}>
-                    {today && (
-                      <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" viewBox="0 0 50 50" aria-hidden>
-                        <path className="today-ring" d="M25 4c12 0 21 8 21 20s-9 22-22 22S3 37 4 24 14 3 27 5" fill="none" stroke="var(--accent)" strokeWidth="2.4" strokeLinecap="round" />
-                      </svg>
-                    )}
-                    <span className="tabular">{format(d, 'd')}</span>
-                    {(dl > 0 || ev > 0) && (
-                      <span className="absolute bottom-1.5 flex gap-1">
-                        {dl > 0 && <span className="h-1.5 w-1.5 rounded-full" style={{ background: 'var(--accent)' }} />}
-                        {ev > 0 && <span className="h-1.5 w-1.5 rounded-full bg-bone-200" />}
-                      </span>
-                    )}
-                  </button>
-                )
-              })}
-            </div>
-            <div className="mt-5 flex gap-5 text-sm text-bone-400">
-              <span className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-full" style={{ background: 'var(--accent)' }} />Deadlines</span>
-              <span className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-bone-200" />Events</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  )
-}
-
-function Journal() {
+function LatestInk({ className }: { className?: string }) {
   const me = useStore(s => s.currentUser)!
   const users = useStore(s => s.users)
   const activity = useStore(s => s.activity)
-  const ref = useRef<HTMLDivElement>(null)
-  const mineA = activity.filter(a => a.user === me).slice(0, 6)
-  const shared = activity.filter(a => a.scope === 'shared').slice(0, 6)
-
-  useGSAP(() => {
-    if (reducedMotion()) return
-    gsap.utils.toArray<HTMLElement>('.jr-line', ref.current).forEach((el, i) => {
-      gsap.fromTo(el, { clipPath: 'inset(-20% 100% -20% 0)' }, { clipPath: 'inset(-20% 0% -20% 0)', duration: 0.9, ease: 'power1.inOut', delay: (i % 6) * 0.12, scrollTrigger: { trigger: el, start: 'top 92%', once: true } })
-    })
-  }, { scope: ref })
-
-  const col = (title: string, list: typeof activity, kanji: string) => (
-    <div>
-      <SectionTitle title={title} kanji={kanji} />
-      <ul className="ruled mt-8 rounded-[28px] border border-white/[0.07] bg-ink-900/40 px-5 py-3">
-        {list.length === 0 && <li className="t-hand py-6 text-3xl text-bone-500">Nothing written yet.</li>}
-        {list.map(a => (
-          <li key={a.id} className="flex min-h-[48px] items-center gap-3 py-1.5">
-            <Avatar id={a.user} size={30} />
-            <p className="jr-line t-hand min-w-0 flex-1 truncate text-[26px] leading-tight text-bone-100">
-              <span style={{ color: USERS_META[a.user].soft }}>{users[a.user].name}</span> {a.text}
-            </p>
-            <span className="shrink-0 text-sm text-bone-500">{formatDistanceToNow(new Date(a.at))}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
-
+  const items = activity.filter(a => a.user === me || a.scope === 'shared').slice(0, 14)
   return (
-    <section ref={ref} className="mx-auto max-w-[1400px] px-5 py-20 md:px-10">
-      <div className="grid gap-12 lg:grid-cols-2">
-        {col('Your recent hand', mineA, '筆')}
-        {col('Written together', shared, '契')}
-      </div>
-      <div className="mt-8 text-right"><Link to="/activity" className="ink-link inline-flex items-center gap-2 font-semibold text-bone-200 hover:text-bone-50">The whole history <ArrowRight size={18} /></Link></div>
-    </section>
+    <Widget title="Latest ink" kanji="筆" className={className} action={<WidgetLink to="/activity">History</WidgetLink>}>
+      <ScrollArea className="px-4 pb-5">
+        {items.length === 0 ? <EmptyNote title="Nothing written yet" body="What you and your partner do will show up here." /> : (
+          <ul>
+            {items.map(a => (
+              <li key={a.id} className="flex items-start gap-3 py-2">
+                <Avatar id={a.user} size={28} />
+                <p className="min-w-0 flex-1 text-base leading-snug text-bone-200"><b className="font-semibold" style={{ color: USERS_META[a.user].soft }}>{users[a.user].name}</b> {a.text}</p>
+                <span className="shrink-0 pt-0.5 text-sm text-bone-500">{formatDistanceToNowStrict(new Date(a.at))}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </ScrollArea>
+    </Widget>
   )
 }
 
-function Achievements() {
-  const me = useStore(s => s.currentUser)!
-  const earned = useStore(s => s.achievements).filter(a => a.user === me)
-  const ref = useRef<HTMLDivElement>(null)
-  useGSAP(() => {
-    if (reducedMotion()) return
-    gsap.from(ref.current!.querySelectorAll('.coin'), { rotateY: 180, opacity: 0, y: 40, stagger: 0.08, duration: 1.1, ease: 'back.out(1.6)', transformPerspective: 800, scrollTrigger: { trigger: ref.current, start: 'top 80%', once: true } })
-  }, { scope: ref })
-  return (
-    <section className="relative overflow-hidden py-24">
-      <img src={IMG.apple_reflect} alt="" className="absolute right-[-10%] top-0 h-full w-[60%] object-cover opacity-25 grade-warm" style={{ WebkitMaskImage: 'linear-gradient(to left, #000 30%, transparent)', maskImage: 'linear-gradient(to left, #000 30%, transparent)' }} />
-      <div className="relative mx-auto max-w-[1400px] px-5 md:px-10">
-        <SectionTitle title="Seals earned" kanji="賞" note={`${earned.length} of ${Object.keys(ACHIEVEMENTS).length} found`} />
-        <div ref={ref} className="mt-12 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-          {Object.entries(ACHIEVEMENTS).map(([k, a]) => {
-            const got = earned.find(e => e.key === k)
-            return (
-              <SpotlightCard key={k} className={cn('coin rounded-2xl border p-5', got ? 'border-white/15 bg-ink-900/80' : 'border-white/[0.06] bg-ink-950/60 opacity-60')} spotlightColor={got ? 'rgba(212,22,44,0.25)' : 'rgba(235,228,214,0.08)'}>
-                <span className={cn('t-jp grid h-16 w-16 place-items-center rounded-full border-2 text-3xl', got ? 'border-[color:var(--accent)] text-[color:var(--accent-soft)]' : 'border-white/15 text-bone-500')} style={got ? { boxShadow: '0 0 30px -6px var(--accent)' } : undefined}>{a.kanji}</span>
-                <p className="mt-4 text-lg font-bold text-bone-50">{a.title}</p>
-                <p className="mt-1 text-sm text-bone-400">{got ? `Earned ${format(new Date(got.at), 'd MMM')}` : a.desc}</p>
-              </SpotlightCard>
-            )
-          })}
-        </div>
-      </div>
-    </section>
-  )
-}
-
-function Closing() {
-  const nav = useNavigate()
-  const users = useStore(s => s.users)
-  const me = useStore(s => s.currentUser)!
-  return (
-    <section className="relative overflow-hidden">
-      <div className="absolute inset-0">
-        <img src={IMG.candles} alt="" className="h-full w-full object-cover opacity-50" style={{ animation: 'candle 3.2s ease-in-out infinite' }} />
-        <div className="absolute inset-0 bg-gradient-to-b from-ink-950 via-ink-950/60 to-ink-950" />
-      </div>
-      <div className="relative mx-auto max-w-5xl px-5 py-40 text-center md:px-10">
-        <ScrollReveal baseOpacity={0.08} enableBlur blurStrength={8} baseRotation={2} textClassName="t-serif text-[clamp(34px,5vw,64px)] leading-[1.15] text-bone-50" containerClassName="!m-0">
-          The notebook does not judge. It only remembers what you chose to write, and what you chose to finish.
-        </ScrollReveal>
-        <div className="mt-12 flex flex-wrap justify-center gap-3">
-          <button className="btn btn-primary" onClick={() => nav('/focus')}><Crosshair size={19} />Begin a focus session</button>
-          <button className="btn" onClick={() => nav('/shared')}><Users size={19} />See what {users[other(me as UserId)].name} is writing</button>
-        </div>
-      </div>
-    </section>
-  )
-}
+/* ---------- page ---------- */
 
 export default function Dashboard() {
+  const root = useRef<HTMLDivElement>(null)
+  const art = heroImage(new Date().getHours())
+
+  useGSAP(() => {
+    if (reducedMotion()) return
+    const q = gsap.utils.selector(root)
+    gsap.fromTo(q('.dh-in'), { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, stagger: 0.05, ease: 'ink', delay: 0.1, clearProps: 'transform,opacity' })
+    gsap.fromTo(q('.dw'), { y: 26, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, stagger: 0.07, ease: 'ink', delay: 0.2, clearProps: 'transform,opacity' })
+    gsap.fromTo(q('.dash-art'), { scale: 1.12, opacity: 0 }, { scale: 1, opacity: 1, duration: 2, ease: 'ink' })
+  }, { scope: root })
+
   return (
-    <div>
-      <Hero />
-      <div className="relative overflow-hidden py-6">
-        <ScrollVelocity
-          texts={[<span key="a" className="t-gothic text-bone-50/90">Write your fate ✦ 運命を書け ✦</span>, <span key="b" className="t-hand" style={{ color: 'var(--accent)' }}>KiraList · a notebook for two · KiraList · a notebook for two ·</span>]}
-          velocity={40}
-          className="text-[64px] md:text-[96px] leading-none px-4"
-        />
+    <div ref={root} className="relative fit:h-[calc(100dvh-var(--topbar-h))] fit:overflow-hidden">
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-[var(--topbar-h)] h-[75%] overflow-hidden">
+        <img src={art} alt="" className="dash-art h-full w-full object-cover opacity-[0.22] grade" />
+        <div className="absolute inset-0 bg-gradient-to-b from-ink-950/30 via-ink-950/75 to-ink-950" />
       </div>
-      <Today />
-      <WeekStrip />
-      <Ledger />
-      <GoalsAndCalendar />
-      <Journal />
-      <Achievements />
-      <Closing />
+      <div className="relative mx-auto flex h-full max-w-[1800px] flex-col gap-4 px-4 pb-6 md:px-8">
+        <Header />
+        <div className="grid gap-3.5 md:grid-cols-2 fit:min-h-0 fit:flex-1 fit:grid-cols-[1.3fr_1fr_1fr] fit:grid-rows-[minmax(0,1fr)_minmax(0,1fr)] fitwide:grid-cols-[1.25fr_1fr_1fr_1fr]">
+          <TodayWidget className="min-h-[420px] md:col-span-2 fit:col-span-1 fit:row-span-2 fit:min-h-0" />
+          <FocusWidget className="min-h-[340px] fit:col-start-2 fit:row-start-1 fit:min-h-0" />
+          <ComingUp className="min-h-[340px] fit:col-start-2 fit:row-start-2 fit:min-h-0" />
+          <Together className="min-h-[300px] fit:col-start-3 fit:row-start-1 fit:min-h-0" />
+          <Promises className="min-h-[260px] fit:col-start-3 fit:row-start-2 fit:min-h-0" />
+          <WeekWidget className="min-h-[260px] fit:hidden fitwide:col-start-4 fitwide:row-start-1 fitwide:flex" />
+          <LatestInk className="min-h-[260px] fit:hidden fitwide:col-start-4 fitwide:row-start-2 fitwide:flex" />
+        </div>
+      </div>
     </div>
   )
 }

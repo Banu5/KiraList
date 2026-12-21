@@ -6,6 +6,7 @@ import { useStore, other } from '@/store/useStore'
 import { useUI } from '@/store/useUI'
 import { Avatar } from '@/components/kit'
 import { gsap } from '@/lib/gsap'
+import { PORTRAIT } from '@/lib/asset'
 import type { UserId } from '@/types'
 
 export function useSwitchUser() {
@@ -15,7 +16,7 @@ export function useSwitchUser() {
   return (to: UserId) => {
     const veil = document.createElement('div')
     veil.className = 'fixed inset-0 z-[160] grid place-items-center bg-ink-950'
-    veil.innerHTML = `<div style="text-align:center"><div class="t-jp" style="font-size:110px;line-height:1;color:${to === 'banis' ? '#d4162c' : '#c49a4c'}">${users[to].sigil}</div><div class="t-hand" style="font-size:40px;color:#ebe4d6;margin-top:12px">The notebook changes hands</div></div>`
+    veil.innerHTML = `<div style="text-align:center"><div style="width:120px;height:120px;margin:0 auto;background:${to === 'banis' ? '#d4162c' : '#c49a4c'};-webkit-mask:url(${PORTRAIT[users[to].portrait ?? 'L']}) center/contain no-repeat;mask:url(${PORTRAIT[users[to].portrait ?? 'L']}) center/contain no-repeat"></div><div class="t-hand" style="font-size:40px;color:#ebe4d6;margin-top:20px">The notebook changes hands</div></div>`
     document.body.appendChild(veil)
     gsap.timeline()
       .fromTo(veil, { clipPath: 'circle(0% at 50% 50%)' }, { clipPath: 'circle(150% at 50% 50%)', duration: 0.7, ease: 'power2.in' })

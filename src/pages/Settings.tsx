@@ -48,7 +48,7 @@ function Toggle({ on, onChange, label, hint }: { on: boolean; onChange: (v: bool
 function Stepper({ label, value, onChange, min, max, step, unit }: { label: string; value: number; onChange: (v: number) => void; min: number; max: number; step: number; unit: string }) {
   return (
     <div>
-      <div className="mb-2 flex items-baseline justify-between"><span className="label">{label}</span><span className="t-serif text-3xl tabular text-bone-50">{value}<span className="ml-1 text-lg text-bone-400">{unit}</span></span></div>
+      <div className="mb-2 flex items-baseline justify-between"><span className="label">{label}</span><span className="t-num text-3xl text-bone-50">{value}<span className="ml-1 text-lg text-bone-400">{unit}</span></span></div>
       <input type="range" min={min} max={max} step={step} value={value} onChange={e => onChange(Number(e.target.value))} aria-label={label} className="h-2 w-full cursor-pointer accent-[color:var(--accent)]" />
       <div className="mt-1 flex justify-between text-sm text-bone-500"><span>{min}{unit}</span><span>{max}{unit}</span></div>
     </div>
@@ -194,7 +194,7 @@ export default function Settings() {
         <Block n="04" title="Atmosphere" note="shared by both of you on this device">
           <div className="divide-y divide-white/[0.06]">
             <Toggle on={prefs.motion === 'full'} onChange={v => pref('motion', v ? 'full' : 'reduced')} label="Cinematic motion" hint="Page transitions, scroll scenes and ink effects. Turn off for calmer, instant changes." />
-            <Toggle on={prefs.cursor} onChange={v => pref('cursor', v)} label="Ink cursor" hint="Replaces the pointer with a wet ink dot on mouse and trackpad." />
+            <Toggle on={prefs.cursor} onChange={v => pref('cursor', v)} label="Custom cursor" hint="A small dot that opens into a ring over anything you can click. Turn it off to use your system pointer." />
             <Toggle on={prefs.sound} onChange={v => pref('sound', v)} label="Chime when a focus session ends" hint="A soft bell from the browser. No sound files are downloaded." />
           </div>
           <div>

@@ -40,8 +40,8 @@ function GoalCard({ g }: { g: Goal }) {
         <button aria-label={`Delete goal ${g.title}`} onClick={() => del(g.id)} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-bone-500 opacity-0 transition-opacity hover:text-blood-300 group-hover:opacity-100"><Trash2 size={17} /></button>
       </div>
       <div className="relative mt-6 flex items-end justify-between">
-        <p className="g-num t-serif text-5xl tabular text-bone-50">{g.progress}<span className="text-2xl text-bone-400"> / {g.target} {g.unit}</span></p>
-        <p className="t-hand text-3xl" style={{ color: done ? 'var(--accent-soft)' : 'var(--color-bone-300)' }}>{done ? 'promise kept' : `${Math.round(pct * 100)}%`}</p>
+        <p className="g-num t-num text-5xl text-bone-50">{g.progress}<span className="text-2xl text-bone-400"> / {g.target} {g.unit}</span></p>
+        <p className="text-lg font-semibold" style={{ color: done ? 'var(--accent-soft)' : 'var(--color-bone-300)' }}>{done ? 'promise kept' : `${Math.round(pct * 100)}%`}</p>
       </div>
       <InkProgress value={pct} className="mt-3" height={10} color={g.scope === 'shared' ? '#ebe4d6' : 'var(--accent)'} />
       <div className="relative mt-5 flex items-center gap-2">
@@ -129,7 +129,7 @@ export default function Goals() {
               <SectionTitle title="Promises kept" kanji="済" />
               <ul className="mt-8 space-y-3">
                 {kept.length === 0 && <li className="text-bone-400">None yet. The first is always the hardest.</li>}
-                {kept.map(g => <li key={g.id} className="h-item flex items-center gap-3"><Avatar id={g.owner} size={30} /><span className="t-hand flex-1 text-[28px] text-bone-100">{g.title}</span><span className="text-sm text-bone-400">{format(new Date(g.completedAt!), 'd MMM')}</span></li>)}
+                {kept.map(g => <li key={g.id} className="h-item flex items-center gap-3"><Avatar id={g.owner} size={30} /><span className="flex-1 text-lg font-semibold text-bone-100">{g.title}</span><span className="text-sm text-bone-400">{format(new Date(g.completedAt!), 'd MMM')}</span></li>)}
               </ul>
             </div>
             <div>

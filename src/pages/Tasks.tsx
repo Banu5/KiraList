@@ -127,7 +127,7 @@ export default function TasksPage({ mode }: { mode: 'mine' | 'shared' }) {
             {([me, o] as UserId[]).map(u => (
               <div key={u} className="flex items-center gap-3">
                 <Avatar id={u} size={52} ring />
-                <div><p className="t-serif text-4xl leading-none tabular text-bone-50">{carry(u)}</p><p className="text-sm text-bone-400">carried by {users[u].name}</p></div>
+                <div><p className="t-num text-4xl text-bone-50">{carry(u)}</p><p className="text-sm text-bone-400">carried by {users[u].name}</p></div>
               </div>
             ))}
             <button className="btn btn-primary" onClick={() => openQuickAdd({ scope: 'shared' })}><Plus size={19} />Shared task</button>
@@ -195,8 +195,8 @@ export default function TasksPage({ mode }: { mode: 'mine' | 'shared' }) {
               {groups.map(([g, list]) => (
                 <section key={g} className="mb-10">
                   <div className="mb-2 flex items-baseline gap-4 border-b border-white/[0.07] pb-3">
-                    <h2 className={cn('t-serif text-3xl font-semibold', g === 'Overdue' ? 'text-blood-400' : 'text-bone-50')}>{g}</h2>
-                    <span className="t-hand text-2xl text-bone-400">{list.length} {list.length === 1 ? 'task' : 'tasks'}</span>
+                    <h2 className={cn('text-2xl font-bold tracking-tight', g === 'Overdue' ? 'text-blood-400' : 'text-bone-50')}>{g}</h2>
+                    <span className="text-base font-semibold text-bone-400">{list.length} {list.length === 1 ? 'task' : 'tasks'}</span>
                   </div>
                   <div>{list.map(t => <TaskRow key={t.id} task={t} showScope={mode === 'mine'} />)}</div>
                 </section>

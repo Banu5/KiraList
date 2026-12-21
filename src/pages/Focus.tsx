@@ -51,7 +51,7 @@ export default function Focus() {
     gsap.timeline({ delay: 0.4 })
       .from(q('.fc-bg'), { scale: 1.3, opacity: 0, duration: 2.4, ease: 'ink' })
       .from(q('.fc-ring'), { rotate: -120, scale: 0.7, opacity: 0, duration: 1.6, ease: 'ink' }, 0.2)
-      .from(q('.fc-time'), { y: 40, opacity: 0, filter: 'blur(14px)', duration: 1.2 }, 0.5)
+      .from(q('.fc-time'), { y: 40, opacity: 0, filter: 'blur(14px)', duration: 1.2, clearProps: 'filter' }, 0.5)
       .from(q('.fc-ui > *'), { y: 24, opacity: 0, stagger: 0.08, duration: 0.8 }, 0.8)
   }, { scope: root })
 
@@ -88,6 +88,7 @@ export default function Focus() {
     else if (i > 0) break
   }
   const C = 2 * Math.PI * 46
+  const ringColor = t.mode === 'focus' ? 'var(--accent)' : '#c49a4c'
 
   return (
     <div ref={root} className="bg-ink-950">
@@ -106,15 +107,16 @@ export default function Focus() {
             ))}
           </div>
           <div className="relative aspect-square w-[min(84vw,440px)]">
-            <div className="fc-glow absolute inset-[12%] rounded-full opacity-50 blur-3xl" style={{ background: t.mode === 'focus' ? 'var(--accent)' : '#c49a4c' }} />
-            <svg className="fc-ring absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 100 100" aria-hidden>
-              <circle cx="50" cy="50" r="46" fill="none" stroke="rgba(235,228,214,0.08)" strokeWidth="1.4" />
-              <circle ref={ring} cx="50" cy="50" r="46" fill="none" stroke={t.mode === 'focus' ? 'var(--accent)' : '#c49a4c'} strokeWidth="2.6" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * progress} style={{ transition: 'stroke-dashoffset 0.25s linear', filter: 'drop-shadow(0 0 6px var(--accent))' }} />
+            <div className="fc-glow pointer-events-none absolute -inset-[18%] rounded-full opacity-50" style={{ background: `radial-gradient(closest-side, color-mix(in oklab, ${ringColor} 42%, transparent), color-mix(in oklab, ${ringColor} 12%, transparent) 55%, transparent)` }} />
+            <svg className="fc-ring absolute inset-0 h-full w-full -rotate-90 overflow-visible" viewBox="0 0 100 100" aria-hidden>
+              <circle cx="50" cy="50" r="46" fill="none" stroke="rgba(235,228,214,0.1)" strokeWidth="1.4" />
+              <circle cx="50" cy="50" r="46" fill="none" stroke={ringColor} strokeOpacity="0.22" strokeWidth="6" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * progress} style={{ transition: 'stroke-dashoffset 0.25s linear' }} />
+              <circle ref={ring} cx="50" cy="50" r="46" fill="none" stroke={ringColor} strokeWidth="2.6" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * progress} style={{ transition: 'stroke-dashoffset 0.25s linear' }} />
             </svg>
             <div className="fc-time absolute inset-0 grid place-items-center">
               <div className="text-center">
                 <span className="t-jp block text-4xl text-bone-300">{MODES.find(m => m.id === t.mode)!.kanji}</span>
-                <span className="t-serif block text-[clamp(72px,18vw,128px)] font-medium leading-none tabular text-bone-50" role="timer" aria-live="off">{fmtClock(left)}</span>
+                <span className="t-num block text-[clamp(64px,16vw,112px)] text-bone-50" role="timer" aria-live="off">{fmtClock(left)}</span>
                 <span className="mt-3 flex justify-center gap-2" aria-label={`${t.cycle} of 4 sessions in this cycle`}>
                   {[0, 1, 2, 3].map(i => <span key={i} className="h-2.5 w-2.5 rounded-full transition-colors" style={{ background: i < t.cycle ? 'var(--accent)' : 'rgba(235,228,214,0.2)' }} />)}
                 </span>
@@ -130,7 +132,7 @@ export default function Focus() {
           </div>
           <div className="fc-ui mt-8 w-full">
             <label className="block text-center">
-              <span className="t-hand block text-3xl" style={{ color: 'var(--accent-soft)' }}>{current ? current.title : 'Choose what deserves your attention'}</span>
+              <span className={cn('block text-xl font-semibold', current ? 'text-bone-50' : 'text-bone-300')}>{current ? current.title : 'Choose what deserves your attention'}</span>
               <select className="field mx-auto mt-3 max-w-md bg-ink-950/70 backdrop-blur" value={t.taskId ?? ''} onChange={e => t.setTask(e.target.value || null)} aria-label="Task for this session">
                 <option value="">No specific task</option>
                 {open.map(x => <option key={x.id} value={x.id}>{x.title}</option>)}
@@ -153,7 +155,7 @@ export default function Focus() {
             <div className="mt-10 grid grid-cols-2 gap-6 md:grid-cols-4">
               {[['Sessions today', todayF.length, ''], ['This week', Math.round(weekMin / 6) / 10, 'h'], ['Day streak', streak, ''], ['Session length', user.focusMinutes, 'm']].map(([l, v, u]) => (
                 <Reveal key={l as string} kind="scale" className="border-t border-white/10 pt-4">
-                  <p className="t-serif text-5xl tabular text-bone-50"><CountUp to={v as number} decimals={(v as number) % 1 ? 1 : 0} />{u}</p>
+                  <p className="t-num text-5xl text-bone-50"><CountUp to={v as number} decimals={(v as number) % 1 ? 1 : 0} />{u}</p>
                   <p className="mt-1 text-sm text-bone-400">{l}</p>
                 </Reveal>
               ))}
@@ -174,13 +176,13 @@ export default function Focus() {
           <div>
             <SectionTitle title="Session history" kanji="跡" />
             <ul className="ruled mt-8 rounded-[24px] border border-white/[0.07] bg-ink-900/40 px-5 py-2">
-              {mineF.length === 0 && <li className="t-hand py-6 text-3xl text-bone-500">No sessions yet. The first one starts with Begin.</li>}
+              {mineF.length === 0 && <li className="py-6 text-lg text-bone-400">No sessions yet. The first one starts with Begin.</li>}
               {mineF.slice(-10).reverse().map(f => {
                 const task = tasks.find(x => x.id === f.taskId)
                 return (
                   <li key={f.id} className="flex min-h-[48px] items-center gap-3">
                     <span className={cn('h-2.5 w-2.5 rounded-full', f.completed ? '' : 'opacity-40')} style={{ background: 'var(--accent)' }} />
-                    <span className="t-hand flex-1 truncate text-[26px] text-bone-100">{task ? task.title : 'Open focus'}{!f.completed && ' (cut short)'}</span>
+                    <span className="flex-1 truncate text-base font-semibold text-bone-100">{task ? task.title : 'Open focus'}{!f.completed && ' (cut short)'}</span>
                     <span className="text-sm tabular text-bone-400">{f.minutes}m · {format(new Date(f.startedAt), 'EEE HH:mm')}</span>
                   </li>
                 )

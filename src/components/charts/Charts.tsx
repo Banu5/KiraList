@@ -46,7 +46,7 @@ export function ChartFrame({ title, note, children, table, series }: { title: st
       <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
         <div>
           <figcaption className="text-xl font-bold text-bone-50">{title}</figcaption>
-          {note && <p className="t-hand text-2xl text-bone-400">{note}</p>}
+          {note && <p className="text-base font-medium text-bone-400">{note}</p>}
         </div>
         <div className="flex items-center gap-4">
           {series && series.length > 1 && <Legend series={series} />}

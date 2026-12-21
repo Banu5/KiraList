@@ -108,7 +108,7 @@ function Journal() {
             <section key={key} className="jr-day relative pb-12">
               <div className="sticky top-[calc(var(--topbar-h)+12px)] z-10 mb-6 flex md:justify-center">
                 <div className="ml-0 flex items-baseline gap-3 rounded-2xl border border-white/10 bg-ink-950/85 px-4 py-2 backdrop-blur md:ml-0">
-                  <span className="jr-num t-gothic text-4xl leading-none" style={{ color: 'var(--accent-soft)' }}>{format(d, 'd')}</span>
+                  <span className="jr-num t-num text-4xl" style={{ color: 'var(--accent-soft)' }}>{format(d, 'd')}</span>
                   <span className="font-semibold text-bone-100">{dayTitle(d)}</span>
                   <span className="text-sm text-bone-400">{format(d, 'MMM yyyy')}</span>
                 </div>
@@ -127,7 +127,7 @@ function Journal() {
                         <p className={cn('text-sm font-semibold', s === 'center' ? 'text-ink-600' : 'text-bone-400')}>
                           {users[a.user].name} · {format(new Date(a.at), 'HH:mm')}{a.scope === 'shared' && ' · together'}
                         </p>
-                        <p className={cn('jr-text t-hand mt-1 text-[28px] leading-tight', s === 'center' ? 'text-ink-950' : 'text-bone-50')}>{a.text}</p>
+                        <p className={cn('jr-text mt-1 text-lg font-medium leading-snug', s === 'center' ? 'text-ink-950' : 'text-bone-50')}>{a.text}</p>
                       </button>
                     </li>
                   )

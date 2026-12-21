@@ -43,13 +43,13 @@ function ProjectCard({ p, i }: { p: Project; i: number }) {
         </div>
         <div className="relative p-6">
           <div className="flex items-start justify-between gap-4">
-            <h3 className="t-gothic text-4xl text-bone-50">{p.name}</h3>
+            <h3 className="text-2xl font-bold tracking-tight text-bone-50">{p.name}</h3>
             <ArrowUpRight className="mt-2 shrink-0 text-bone-400 transition-transform duration-500 group-hover:-translate-y-1 group-hover:translate-x-1 group-hover:text-bone-50" />
           </div>
           <p className="mt-2 line-clamp-2 text-base text-bone-300">{p.description}</p>
           <div className="mt-5 flex items-center justify-between text-sm">
             <span className="font-semibold text-bone-200 tabular">{st.done} of {st.total} tasks sealed</span>
-            <span className="t-serif text-2xl tabular text-bone-50">{Math.round(st.ratio * 100)}%</span>
+            <span className="t-num text-2xl text-bone-50">{Math.round(st.ratio * 100)}%</span>
           </div>
           <InkProgress value={st.ratio} className="mt-2" color={p.scope === 'shared' ? '#ebe4d6' : 'var(--accent)'} />
           <div className="mt-5 flex items-center justify-between">

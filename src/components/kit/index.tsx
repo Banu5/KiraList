@@ -158,7 +158,7 @@ export function SectionTitle({ title, kanji, note, className, align = 'left' }: 
         {kanji && <span className="st-kanji t-jp inline-grid h-12 w-12 shrink-0 place-items-center rounded-lg border border-blood-700/60 text-2xl text-blood-400" style={{ transform: 'rotate(-4deg)' }}>{kanji}</span>}
         <h2 className="t-gothic text-4xl text-bone-50 md:text-5xl balance">{title}</h2>
       </div>
-      {note && <p className="st-note t-hand mt-2 text-2xl text-bone-400">{note}</p>}
+      {note && <p className="st-note mt-2 text-lg font-medium text-bone-400">{note}</p>}
     </div>
   )
 }

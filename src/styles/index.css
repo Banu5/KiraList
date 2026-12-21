@@ -2,6 +2,9 @@
 @import "lenis/dist/lenis.css";
 
 @custom-variant hoverable (@media (hover: hover) and (pointer: fine));
+/* The dashboard fits the screen (no page scroll) on laptops and up; four columns on wide screens */
+@custom-variant fit (@media (min-width: 1024px) and (min-height: 640px));
+@custom-variant fitwide (@media (min-width: 1536px) and (min-height: 640px));
 
 @theme {
   /* Type: nothing below 15px anywhere */
@@ -134,6 +137,8 @@ a { text-underline-offset: 0.25em; }
 .t-hand { font-family: var(--font-hand); font-weight: 520; }
 .t-jp { font-family: var(--font-jp); font-weight: 400; }
 .t-type { font-family: var(--font-type); }
+/* Clean voice for anything you need to read at a glance: numbers, times, counts */
+.t-num { font-family: var(--font-sans); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.035em; line-height: 1; }
 
 .balance { text-wrap: balance; }
 .pretty { text-wrap: pretty; }
@@ -296,9 +301,9 @@ html.lenis, html.lenis body { height: auto; }
   animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important;
 }
 
-/* Custom cursor hides native cursor only where enabled */
-[data-cursor="on"] body, [data-cursor="on"] a, [data-cursor="on"] button { cursor: none; }
-[data-cursor="on"] input, [data-cursor="on"] textarea { cursor: text; }
+/* Custom cursor: hide the native pointer everywhere except text fields, which keep the real caret */
+[data-cursor="on"], [data-cursor="on"] * { cursor: none !important; }
+[data-cursor="on"] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"]), textarea, [contenteditable="true"]) { cursor: text !important; }
 
 /* Responsive layout offsets */
 .app-main { padding-left: 0; }
@@ -306,8 +311,19 @@ html.lenis, html.lenis body { height: auto; }
 @media (min-width: 1280px) { .app-main { padding-left: var(--sidebar-w); } }
 
 @layer components {
-.k-cursor-ring { border-color: rgba(235,228,214,0.45); background: transparent; transition: border-color .35s, background-color .35s; }
-.k-cursor-ring.is-over { border-color: var(--accent-soft); background: color-mix(in oklab, var(--accent) 14%, transparent); }
+/* Widget lists: scroll inside the card and fade out at the bottom edge */
+.dw-scroll { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent); }
+@media (min-width: 1024px) and (min-height: 640px) { .dw-scroll { overscroll-behavior: contain; } }
+.k-cursor { position: fixed; left: 0; top: 0; z-index: 9999; width: 0; height: 0; pointer-events: none; will-change: transform; }
+.k-cursor-dot, .k-cursor-ring { position: absolute; left: 0; top: 0; border-radius: 9999px; transition: transform .18s var(--ease-ink), opacity .15s linear; }
+/* the dot: bone with a thin dark outline, so it reads on dark ink and on light paper alike */
+.k-cursor-dot { width: 8px; height: 8px; margin: -4px 0 0 -4px; background: var(--color-bone-50); box-shadow: 0 0 0 1.5px rgba(7,7,8,0.7); }
+.k-cursor-ring { width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 1.5px solid var(--accent-soft); background: color-mix(in oklab, var(--accent) 10%, transparent); opacity: 0; transform: scale(0.4); }
+.k-cursor[data-state="hover"] .k-cursor-ring { opacity: 1; transform: scale(1); }
+.k-cursor[data-state="hover"] .k-cursor-dot { transform: scale(0.75); }
+.k-cursor[data-press="true"] .k-cursor-dot { transform: scale(0.6); }
+.k-cursor[data-press="true"][data-state="hover"] .k-cursor-ring { transform: scale(0.86); }
+.k-cursor[data-state="text"] > *, .k-cursor[data-hidden="true"] > * { opacity: 0; }
 }
 
 @layer utilities {

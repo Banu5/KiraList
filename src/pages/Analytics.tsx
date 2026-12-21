@@ -21,7 +21,7 @@ function Stat({ label, value, suffix, note, kanji, decimals = 0 }: { label: stri
     <div className="group relative overflow-hidden rounded-[22px] border border-white/[0.07] bg-ink-900/60 p-5 transition-colors duration-500 hover:border-[color:var(--accent)]/40 md:p-6">
       <span className="t-jp pointer-events-none absolute -right-3 -top-5 text-[96px] leading-none text-white/[0.035] transition-transform duration-700 group-hover:-translate-y-1 group-hover:rotate-6">{kanji}</span>
       <p className="text-base font-semibold text-bone-300">{label}</p>
-      <p className="t-serif mt-2 text-5xl tabular text-bone-50 md:text-6xl">
+      <p className="t-num mt-2 text-5xl text-bone-50 md:text-6xl">
         <CountUp to={value} duration={1.4} decimals={decimals} />{suffix && <span className="ml-1 text-2xl text-bone-400">{suffix}</span>}
       </p>
       <p className="mt-2 text-sm text-bone-400">{note}</p>

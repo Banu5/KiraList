@@ -98,7 +98,7 @@ function EventDetail({ e, onEdit }: { e: Occ; onEdit: () => void }) {
         {e.reminder != null && <span className="chip"><Bell size={14} />{e.reminder >= 1440 ? '1 day' : `${e.reminder} min`} before</span>}
         {e.location && <span className="chip"><MapPin size={14} />{e.location}</span>}
       </div>
-      {e.description && <p className="t-hand text-3xl text-bone-100">{e.description}</p>}
+      {e.description && <p className="text-lg leading-relaxed text-bone-100">{e.description}</p>}
       <button className="btn" onClick={onEdit}>Edit event</button>
     </div>
   )

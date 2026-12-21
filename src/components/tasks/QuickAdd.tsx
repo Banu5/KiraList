@@ -81,7 +81,7 @@ export function QuickAdd() {
             aria-invalid={invalid}
             aria-label="Task title"
             placeholder="Finish the report tomorrow #work !high"
-            className={cn('t-hand w-full bg-transparent pl-10 text-[34px] leading-[48px] text-bone-50 outline-none placeholder:text-bone-500/70', invalid && 'animate-[ink-shake_0.45s]')}
+            className={cn('w-full bg-transparent pl-10 text-[26px] font-semibold leading-[48px] tracking-tight text-bone-50 outline-none placeholder:text-bone-500/70', invalid && 'animate-[ink-shake_0.45s]')}
           />
           {invalid && <p className="pl-10 text-sm font-semibold text-blood-300">A task needs a name before it can be written.</p>}
           {(parsed.tags.length > 0 || parsed.priority || parsed.due || parsed.assignees.length > 0) && (

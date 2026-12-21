@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import { gsap } from '@/lib/gsap'
 import { useStore } from '@/store/useStore'
 
-/** Ink cursor: a wet dot and a trailing ring that swells over anything you can act on. */
+const INTERACTIVE = 'a, button, [role="button"], [data-cursor]:not(html), label, select, summary, [role="menuitem"], [role="option"], [role="tab"], [role="radio"], [role="switch"], [role="checkbox"]'
+const TEXT = 'input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="button"]):not([type="submit"]), textarea, [contenteditable="true"]'
+
+/**
+ * A small, precise dot that sits exactly on the pointer, with no trailing lag.
+ * Over anything you can click it opens into a thin ring; over text fields it steps aside for the native caret.
+ */
 export function Cursor() {
   const enabled = useStore(s => s.prefs.cursor)
   const [fine, setFine] = useState(false)
-  const dot = useRef<HTMLDivElement>(null)
-  const ring = useRef<HTMLDivElement>(null)
+  const root = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const mq = window.matchMedia('(hover: hover) and (pointer: fine)')
@@ -21,47 +25,38 @@ export function Cursor() {
   useEffect(() => {
     document.documentElement.dataset.cursor = active ? 'on' : 'off'
     if (!active) return
-    const d = dot.current!, r = ring.current!
-    gsap.set([d, r], { xPercent: -50, yPercent: -50, x: -100, y: -100 })
-    const dx = gsap.quickTo(d, 'x', { duration: 0.08, ease: 'power3' })
-    const dy = gsap.quickTo(d, 'y', { duration: 0.08, ease: 'power3' })
-    const rx = gsap.quickTo(r, 'x', { duration: 0.45, ease: 'power3' })
-    const ry = gsap.quickTo(r, 'y', { duration: 0.45, ease: 'power3' })
-    let hovering: Element | null = null
+    const el = root.current!
+    let x = -100, y = -100, frame = 0
+    const paint = () => { frame = 0; el.style.transform = `translate3d(${x}px, ${y}px, 0)` }
     const move = (e: PointerEvent) => {
-      dx(e.clientX); dy(e.clientY); rx(e.clientX); ry(e.clientY)
-      const el = (e.target as Element)?.closest?.('a, button, [role="button"], [data-cursor], label, select, summary, [role="menuitem"], [role="option"], [role="tab"]')
-      if (el !== hovering) {
-        hovering = el
-        const isText = (e.target as Element)?.closest?.('input, textarea, [contenteditable="true"]')
-        r.classList.toggle('is-over', !!el && !isText)
-        gsap.to(r, { scale: isText ? 0.4 : el ? 1.7 : 1, duration: 0.4, ease: 'ink' })
-        gsap.to(d, { scale: el ? 0.5 : 1, duration: 0.3 })
-      }
+      x = e.clientX; y = e.clientY
+      if (!frame) frame = requestAnimationFrame(paint)
+      el.dataset.hidden = 'false'
+      const t = e.target as Element | null
+      const text = t?.closest?.(TEXT)
+      el.dataset.state = text ? 'text' : t?.closest?.(INTERACTIVE) ? 'hover' : 'idle'
     }
-    const down = () => gsap.to(r, { scale: '-=0.25', duration: 0.15 })
-    const up = () => gsap.to(r, { scale: hovering ? 1.7 : 1, duration: 0.5, ease: 'back.out(3)' })
-    const leave = () => gsap.to([d, r], { opacity: 0, duration: 0.2 })
-    const enter = () => gsap.to([d, r], { opacity: 1, duration: 0.2 })
-    window.addEventListener('pointermove', move)
+    const down = () => { el.dataset.press = 'true' }
+    const up = () => { el.dataset.press = 'false' }
+    const leave = () => { el.dataset.hidden = 'true' }
+    window.addEventListener('pointermove', move, { passive: true })
     window.addEventListener('pointerdown', down)
     window.addEventListener('pointerup', up)
-    document.addEventListener('mouseleave', leave)
-    document.addEventListener('mouseenter', enter)
+    document.documentElement.addEventListener('mouseleave', leave)
     return () => {
+      cancelAnimationFrame(frame)
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerdown', down)
       window.removeEventListener('pointerup', up)
-      document.removeEventListener('mouseleave', leave)
-      document.removeEventListener('mouseenter', enter)
+      document.documentElement.removeEventListener('mouseleave', leave)
     }
   }, [active])
 
   if (!active) return null
   return (
-    <>
-      <div ref={ring} className="k-cursor-ring pointer-events-none fixed left-0 top-0 z-[9998] h-9 w-9 rounded-full border" />
-      <div ref={dot} className="pointer-events-none fixed left-0 top-0 z-[9999] h-[7px] w-[7px] rounded-full" style={{ background: 'var(--accent)', boxShadow: '0 0 12px var(--accent)' }} />
-    </>
+    <div ref={root} className="k-cursor" data-state="idle" data-hidden="true" aria-hidden>
+      <span className="k-cursor-ring" />
+      <span className="k-cursor-dot" />
+    </div>
   )
 }
