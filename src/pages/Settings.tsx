@@ -217,7 +217,7 @@ export default function Settings() {
           </div>
         </Block>
 
-        {CLOUD_ON && <Block id="account" n="05" title="Account" note={signed ? 'your notebook, everywhere' : 'take the notebook with you'}><AccountPanel /></Block>}
+        {CLOUD_ON && <Block id="account" n="05" title="Account" note="your notebook, everywhere"><AccountPanel /></Block>}
 
         <Block n={CLOUD_ON ? '06' : '05'} title="The ledger" note={signed ? 'a copy for safekeeping' : 'everything lives in this browser'}>
           <p className="text-lg text-bone-300">{signed ? 'Export a copy of everything you can see. Importing a file adds what is missing and leaves the rest alone.' : "KiraList keeps all tasks, projects and history in this browser's storage. Export a copy to move it to another device or keep it safe."}</p>

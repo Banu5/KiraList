@@ -73,6 +73,8 @@ export const STATUS: Record<Status, { label: string; kanji: string; note: string
 export const STATUSES: Status[] = ['todo', 'doing', 'review', 'done']
 
 export const CATEGORIES = ['Work', 'Study', 'Health', 'Home', 'Creative', 'Finance', 'Errands', 'Personal']
+/** `Personal` is only the stored key. It reads General, so it is not mistaken for the Personal visibility. */
+export const categoryName = (c: string) => (c === 'Personal' ? 'General' : c)
 
 export const HORIZON: Record<Horizon, { label: string; kanji: string }> = {
   daily: { label: 'Daily', kanji: '日' },

@@ -18,7 +18,6 @@ import { CommandPalette } from '@/components/layout/CommandPalette'
 import { TaskDrawer } from '@/components/tasks/TaskDrawer'
 import { QuickAdd } from '@/components/tasks/QuickAdd'
 import { usePointerGlow } from '@/components/kit'
-import { InvitePrompt } from '@/components/account/InvitePrompt'
 import { UnsentPrompt } from '@/components/account/useSignOut'
 import { openCloud, useCloud } from '@/cloud/useCloud'
 import { FocusTicker } from '@/components/fx/FocusTicker'
@@ -59,7 +58,7 @@ function PageRoutes() {
       <div key={pathname} className="page-in">
         <Routes>
           <Route path="/" element={<Dashboard />} />
-          <Route path="/tasks" element={<TasksPage mode="mine" />} />
+          <Route path="/tasks" element={<TasksPage mode="all" />} />
           <Route path="/kanban" element={<Kanban />} />
           <Route path="/shared" element={<TasksPage mode="shared" />} />
           <Route path="/calendar" element={<CalendarPage />} />
@@ -96,7 +95,6 @@ function Shell() {
       <TaskDrawer />
       <QuickAdd />
       <CommandPalette />
-      <InvitePrompt />
       <UnsentPrompt />
     </div>
   )
@@ -129,7 +127,7 @@ export default function App() {
   return (
     <SmoothScroll>
       <ClickSpark sparkColor={['#d4162c', '#ebe4d6']} sparkCount={9} sparkRadius={22} sparkSize={9} duration={480} shape="streak">
-        {me ? <Shell key={me} /> : inside ? <Login /> : <Welcome />}
+        {me ? <Shell key={me} /> : phase === 'opening' ? <Welcome /> : <Login />}
       </ClickSpark>
       {intro && <IntroLoader onDone={() => { sessionStorage.setItem('kl-intro', '1'); setIntro(false) }} />}
       <Cursor />

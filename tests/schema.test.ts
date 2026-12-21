@@ -1,8 +1,9 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { PGlite } from '@electric-sql/pglite'
-import { as, newUser, openDb, rpc } from './db'
+import { loginOf } from '@/cloud/config'
+import { as, empty, newUser, openDb, rpc } from './db'
 
-let pg: PGlite, ann: string, ben: string, eve: string
+let pg: PGlite, ann: string, ben: string
 const push = (u: string, ...changes: object[]) => rpc(pg, u, 'kl_push', { p_changes: changes })
 const pull = (u: string, since = 0) => rpc(pg, u, 'kl_pull', { p_since: since })
 const ids = async (u: string, since = 0) => (await pull(u, since)).items.map((i: any) => i.id + (i.gone ? ':gone' : '')).sort()
@@ -10,10 +11,46 @@ const task = (id: string, seat: string, shared: boolean, extra: object = {}) => 
 
 beforeAll(async () => { pg = await openDb() })
 beforeEach(async () => {
-  ann = await newUser(pg); ben = await newUser(pg); eve = await newUser(pg)
-  await rpc(pg, ann, 'kl_create_notebook', { p_profile: { name: 'Ann' } })
-  await rpc(pg, ben, 'kl_join', { p_code: (await pull(ann)).invite, p_profile: { name: 'Ben' } })
-  await rpc(pg, eve, 'kl_create_notebook', { p_profile: { name: 'Eve' } })
+  await empty(pg)
+  ann = await newUser(pg, loginOf('banis'))
+  ben = await newUser(pg, loginOf('hex'), (await pull(ann)).invite)
+})
+
+describe('who can get in', () => {
+  const door = (code: string | null = null) => rpc(pg, null, 'kl_door', { p_code: code })
+  const count = async () => (await pg.query('select 1 from auth.users')).rows.length
+  it('refuses everyone but the two, whatever they bring', async () => {
+    await rpc(pg, ann, 'kl_delete_account')
+    const { invite } = await pull(ben)
+    for (const mail of ['eve@example.com', 'banis@example.com', 'banis@banu5.github.io.evil.com', '']) await expect(newUser(pg, mail, invite)).rejects.toThrow(/not_invited/)
+    await expect(newUser(pg, null as unknown as string, invite)).rejects.toThrow(/not_invited/)
+    expect(await count()).toBe(1)
+  })
+  it('lets the first person in as they are, and the second only with the invite', async () => {
+    await empty(pg)
+    expect(await door()).toEqual({ banis: 'free', hex: 'free' })
+    const hex = await newUser(pg, loginOf('hex')), { seat, invite } = await pull(hex)
+    expect(seat).toBe('hex')
+    expect(await door()).toEqual({ banis: 'waiting', hex: 'taken' })
+    for (const code of ['', '0000-0000-0000']) await expect(newUser(pg, loginOf('banis'), code)).rejects.toThrow(/invite_not_found/)
+    expect(await door('0000-0000-0000')).toEqual({ banis: 'waiting', hex: 'taken' })
+    expect(await door(invite)).toEqual({ banis: 'free', hex: 'taken' })
+    const banis = await newUser(pg, loginOf('banis').toUpperCase(), ` ${invite.toLowerCase().replaceAll('-', ' ')} `)
+    expect(await pull(banis)).toMatchObject({ seat: 'banis', seats: ['banis', 'hex'], invite: null })
+    expect(await door(invite)).toEqual({ banis: 'taken', hex: 'taken' })
+  })
+  it('makes an old link useless as soon as there is a new one', async () => {
+    await rpc(pg, ben, 'kl_delete_account')
+    const old = (await pull(ann)).invite, fresh = await rpc(pg, ann, 'kl_new_invite')
+    await expect(newUser(pg, loginOf('hex'), old)).rejects.toThrow(/invite_not_found/)
+    await newUser(pg, loginOf('hex'), fresh)
+    await expect(rpc(pg, ann, 'kl_new_invite')).rejects.toThrow(/notebook_full/)
+  })
+  it('starts clean when both logins were removed by hand', async () => {
+    await push(ann, task('old', 'banis', true))
+    await pg.exec('delete from auth.users')
+    expect(await ids(await newUser(pg, loginOf('banis')))).toEqual([])
+  })
 })
 
 describe('who can read what', () => {
@@ -22,12 +59,12 @@ describe('who can read what', () => {
     expect(await ids(ann)).toEqual(['both', 'secret'])
     expect(await ids(ben)).toEqual(['both'])
     expect(JSON.stringify(await pull(ben))).not.toContain('secret')
-    expect(await ids(eve)).toEqual([])
   })
   it('gives nothing to people who are signed out, and no direct access to tables or helpers', async () => {
     await expect(rpc(pg, null, 'kl_pull', { p_since: 0 })).rejects.toThrow(/permission denied/)
     for (const t of ['items', 'members', 'notebooks']) await expect(as(pg, ann, `select * from kira.${t}`)).rejects.toThrow(/permission denied/)
     await expect(as(pg, ann, `select kira.vacate('${ben}', gen_random_uuid())`)).rejects.toThrow(/permission denied/)
+    await expect(rpc(pg, null, 'kl_new_invite')).rejects.toThrow(/permission denied/)
   })
   it('does not reveal that a partner has private items, not even by id', async () => {
     const before = (await pull(ben)).rev
@@ -37,11 +74,10 @@ describe('who can read what', () => {
 })
 
 describe('who can write what', () => {
-  it('refuses to touch a private item of the partner, or one in another notebook', async () => {
+  it('refuses to touch a private item of the partner', async () => {
     await push(ann, task('secret', 'banis', false))
     expect((await push(ben, { ...task('secret', 'hex', true), data: { stolen: 1 } }))[0].status).toBe('denied')
     expect((await push(ben, { id: 'secret', kind: 'task', seat: 'banis', gone: true, base: 0 }))[0].status).toBe('denied')
-    await push(eve, task('secret', 'banis', false, { data: { eve: 1 } }))
     expect((await pull(ann)).items[0].data.title).toBe('secret')
   })
   it('refuses to plant a private task on the partner but delivers a notice', async () => {
@@ -73,50 +109,16 @@ describe('changes over time', () => {
   })
 })
 
-describe('invites', () => {
-  it('works once, in any spelling, and not for strangers', async () => {
-    const code = (await pull(eve)).invite as string
-    const dan = await newUser(pg), fay = await newUser(pg)
-    await expect(rpc(pg, dan, 'kl_join', { p_code: '0000-0000-0000', p_profile: {} })).rejects.toThrow(/invite_not_found/)
-    await rpc(pg, dan, 'kl_join', { p_code: ` ${code.toLowerCase().replaceAll('-', ' ')} `, p_profile: { name: 'Dan' } })
-    await expect(rpc(pg, fay, 'kl_join', { p_code: code, p_profile: {} })).rejects.toThrow(/invite_not_found/)
-    const p = await pull(eve)
-    expect(p.seats).toEqual(['banis', 'hex']); expect(p.invite).toBeNull(); expect(p.profiles.hex.name).toBe('Dan')
-  })
-  it('lets someone who started alone move in, keeping private things private', async () => {
-    const dan = await newUser(pg)
-    await rpc(pg, dan, 'kl_create_notebook', { p_profile: { name: 'Dan' } })
-    await push(dan, { ...task('mine', 'banis', false), data: { title: 'hex', owner: 'banis', assignees: ['banis'], comments: [{ author: 'banis', text: 'banis' }] } }, task('ours', 'banis', true))
-    await expect(rpc(pg, dan, 'kl_join', { p_code: (await pull(dan)).invite })).rejects.toThrow(/own_invite/)
-    await rpc(pg, dan, 'kl_join', { p_code: (await pull(eve)).invite })
-    const p = await pull(dan)
-    expect(p.seat).toBe('hex'); expect(p.profiles.hex.name).toBe('Dan')
-    expect(p.items.find((i: any) => i.id === 'mine').data).toEqual({ title: 'hex', owner: 'hex', assignees: ['hex'], comments: [{ author: 'hex', text: 'banis' }] })
-    expect(await ids(eve)).toEqual(['ours'])
-    await expect(rpc(pg, dan, 'kl_join', { p_code: 'ABCD-ABCD-ABCD' })).rejects.toThrow()
-  })
-})
-
 describe('leaving', () => {
-  it('splits a notebook without losing anything or leaking private items', async () => {
-    await push(ann, task('ann-own', 'banis', false), task('both', 'banis', true)); await push(ben, task('ben-own', 'hex', false))
-    await rpc(pg, ann, 'kl_leave')
-    expect(await ids(ann)).toEqual(['ann-own', 'both']); expect(await ids(ben)).toEqual(['ben-own', 'both'])
-    const p = await pull(ben)
-    expect(p.seats).toEqual(['hex']); expect(p.invite).toMatch(/^[0-9A-F]{4}(-[0-9A-F]{4}){2}$/)
-    await push(ben, task('later', 'hex', true)); expect(await ids(ann)).toEqual(['ann-own', 'both'])
-    await rpc(pg, eve, 'kl_join', { p_code: p.invite }).catch(e => { throw e })
-    expect((await pull(eve)).seat).toBe('banis')
-    expect(await ids(eve)).toEqual(['both', 'later'])
-  })
   it('deletes an account and its private items, and leaves shared ones with the partner', async () => {
     await push(ann, task('ann-bye', 'banis', false), task('both', 'banis', true))
     await rpc(pg, ann, 'kl_delete_account')
     expect((await pg.query('select 1 from auth.users where id = $1', [ann])).rows).toEqual([])
     expect((await pg.query(`select id from kira.items where owner = $1 or id = 'ann-bye'`, [ann])).rows).toEqual([])
     expect(await ids(ben)).toEqual(['both'])
-    const alone = (await pull(eve)).notebook
-    await rpc(pg, eve, 'kl_delete_account')
-    expect((await pg.query('select 1 from kira.notebooks where id = $1', [alone])).rows).toEqual([])
+    expect(await pull(ann)).toBeNull()
+    expect((await pull(ben)).invite).toMatch(/^[0-9A-F]{4}(-[0-9A-F]{4}){2}$/)
+    await rpc(pg, ben, 'kl_delete_account')
+    expect((await pg.query('select 1 from kira.notebooks')).rows).toEqual([])
   })
 })

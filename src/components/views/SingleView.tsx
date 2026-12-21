@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Crosshair } from 'lucide-react'
 import { gsap, reducedMotion } from '@/lib/gsap'
-import { PRIORITY, IMG } from '@/lib/constants'
+import { categoryName, PRIORITY, IMG } from '@/lib/constants'
 import { byPriority, byDue, dueLabel, progressOf, isOverdue } from '@/lib/tasks'
 import type { Task } from '@/types'
 import { AvatarStack, EmptyState, InkProgress, PriorityTag } from '@/components/kit'
@@ -58,7 +58,7 @@ export function SingleView({ tasks }: { tasks: Task[] }) {
             <h2 className="mt-6 text-[clamp(36px,5vw,60px)] font-bold leading-[1.05] tracking-tight text-bone-50 balance">{t.title}</h2>
             {t.description && <p className="mt-6 max-w-2xl text-xl leading-relaxed text-bone-200">{t.description}</p>}
             {(t.subtasks.length + t.checklist.length) > 0 && <div className="mt-8 max-w-md"><p className="mb-2 text-sm font-semibold text-bone-400">{Math.round(progressOf(t) * 100)}% of the steps done</p><InkProgress value={progressOf(t)} /></div>}
-            <div className="mt-8 flex items-center gap-3"><AvatarStack ids={t.assignees} size={34} /><span className="text-bone-400">{t.category}{t.tags.length ? ` · #${t.tags.join(' #')}` : ''}</span></div>
+            <div className="mt-8 flex items-center gap-3"><AvatarStack ids={t.assignees} size={34} /><span className="text-bone-400">{categoryName(t.category)}{t.tags.length ? ` · #${t.tags.join(' #')}` : ''}</span></div>
             <div className="mt-10 flex flex-wrap gap-3">
               <button ref={sealBtn} className="btn btn-primary" onClick={() => { seal(t, true, sealBtn.current!); setTimeout(() => setI(x => x), 500) }}><span className="t-jp text-lg leading-none">封</span>Seal it</button>
               <button className="btn" onClick={() => nav(`/focus?task=${t.id}`)}><Crosshair size={18} />Start a focus session</button>

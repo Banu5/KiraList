@@ -30,7 +30,7 @@ export default function NotFound() {
         <Handwritten text="No name, no fate, no page." className="mt-3 text-3xl" color="var(--accent-soft)" onView={false} delay={1.2} />
         <div className="nf-cta mt-10 flex flex-wrap justify-center gap-3">
           <Link to="/" className="btn btn-primary"><ArrowLeft size={18} /> Back to the dashboard</Link>
-          <Link to="/tasks" className="btn btn-ghost">Open my tasks</Link>
+          <Link to="/tasks" className="btn btn-ghost">Open all tasks</Link>
         </div>
       </div>
     </div>

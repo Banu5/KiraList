@@ -12,18 +12,15 @@ import { createServer as createVite } from 'vite'
 const PORT = 54399
 const HOST = '127.0.0.1'
 
-/** Ready-made logins for local testing. */
-const TEST_ACCOUNTS = [
-  { email: 'ann@example.test', password: 'ink-and-paper' },
-  { email: 'ben@example.test', password: 'paper-and-ink' },
-]
+/** Passwords for local testing. `npm run dev:cloud -- --ready` starts with both people signed up, otherwise nobody is. */
+const TEST_PASSWORDS = { 'banis@banu5.github.io': 'ink-and-paper', 'hex@banu5.github.io': 'paper-and-ink' }
 
 const pg = new PGlite()
 await pg.exec(`
   create role anon nologin;
   create role authenticated nologin;
   create schema auth;
-  create table auth.users (id uuid primary key, email text unique);
+  create table auth.users (id uuid primary key, email text unique, raw_user_meta_data jsonb default '{}');
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema auth, public to anon, authenticated;
@@ -33,13 +30,18 @@ await pg.exec(readFileSync(new URL('../supabase/schema.sql', import.meta.url), '
 const users = new Map() // email -> user
 const refreshTokens = new Map() // refresh token -> email
 
-async function addUser(email, password) {
+async function addUser(email, password, meta = {}) {
   const user = { id: randomUUID(), email, password }
-  await pg.query('insert into auth.users (id, email) values ($1, $2)', [user.id, email])
+  await pg.query('insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)', [user.id, email, JSON.stringify(meta)])
   users.set(email, user)
   return user
 }
-for (const a of TEST_ACCOUNTS) await addUser(a.email, a.password)
+if (process.argv.includes('--ready')) {
+  for (const [email, password] of Object.entries(TEST_PASSWORDS)) {
+    const { rows } = await pg.query('select invite from kira.notebooks')
+    await addUser(email, password, { invite: rows[0]?.invite })
+  }
+}
 
 const b64 = value => Buffer.from(JSON.stringify(value)).toString('base64url')
 
@@ -103,7 +105,11 @@ const http = createHttp(async (req, res) => {
 
     if (url.pathname === '/auth/v1/signup') {
       if (users.has(body.email)) return send(422, { code: 422, error_code: 'user_already_exists', msg: 'User already registered' })
-      return send(200, session(await addUser(body.email, body.password)))
+      try {
+        return send(200, session(await addUser(body.email, body.password, body.data)))
+      } catch {
+        return send(500, { code: 500, error_code: 'unexpected_failure', msg: 'Database error saving new user' })
+      }
     }
     if (url.pathname === '/auth/v1/token') {
       const refreshing = url.searchParams.get('grant_type') === 'refresh_token'

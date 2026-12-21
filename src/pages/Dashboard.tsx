@@ -9,7 +9,7 @@ import { gsap, useGSAP, reducedMotion } from '@/lib/gsap'
 import { IMG, USERS_META } from '@/lib/constants'
 import { useCloud } from '@/cloud/useCloud'
 import { InviteShare } from '@/components/account/parts'
-import { mine, isOverdue, isDueToday, greeting, byPriority, byDue, dueLabel, fmtMins } from '@/lib/tasks'
+import { mine, visibleTo, isOverdue, isDueToday, greeting, byPriority, byDue, dueLabel, fmtMins } from '@/lib/tasks'
 import { cn } from '@/lib/utils'
 import type { Task } from '@/types'
 import { Avatar, InkCheck, InkProgress, PriorityTag } from '@/components/kit'
@@ -158,24 +158,25 @@ function QuickLine() {
   const me = useStore(s => s.currentUser)!
   const toast = useUI(s => s.toast)
   const [v, setV] = useState('')
-  const [shared, setShared] = useState(false)
+  const them = useStore(s => s.users[other(me)].name)
+  const [shared, setShared] = useState(true)
   const [bad, setBad] = useState(false)
   return (
     <form
       onSubmit={e => {
         e.preventDefault()
         if (!v.trim()) { setBad(true); return }
-        const t = addTask({ title: v.trim(), scope: shared ? 'shared' : 'personal', assignees: shared ? [me, other(me)] : [me], dueDate: startOfDay(new Date()).toISOString() })
-        toast({ kind: 'success', title: shared ? 'Written for both of you' : 'Written for today', body: t.title })
+        const t = addTask({ title: v.trim(), scope: shared ? 'shared' : 'personal', assignees: [me], dueDate: startOfDay(new Date()).toISOString() })
+        toast({ kind: 'success', title: 'Written for today', body: t.title })
         setV('')
       }}
       className={cn('flex items-center gap-2 rounded-2xl border bg-ink-950/60 py-1.5 pl-4 pr-1.5 transition-colors focus-within:border-[color:var(--accent)]', bad ? 'animate-[ink-shake_0.45s] border-blood-500' : 'border-white/10')}
     >
       <input value={v} onChange={e => { setV(e.target.value); setBad(false) }} aria-invalid={bad} aria-label="New task for today"
         placeholder="Add a task" className="min-w-0 flex-1 bg-transparent py-1.5 text-base font-semibold text-bone-50 outline-none placeholder:font-medium placeholder:text-bone-500" />
-      <button type="button" onClick={() => setShared(s => !s)} aria-pressed={shared} title={shared ? 'Shared with both of you' : 'Only for you'}
+      <button type="button" onClick={() => setShared(s => !s)} aria-pressed={shared} title={shared ? `${them} can see it too` : 'Only you can see it'}
         className={cn('chip shrink-0 transition-all', shared && 'border-bone-200/40 text-bone-50')} style={shared ? { background: 'linear-gradient(90deg, rgba(212,22,44,0.25), rgba(196,154,76,0.25))' } : undefined}>
-        <Users size={15} />{shared ? 'Shared' : 'Just me'}
+        <Users size={15} />{shared ? 'Shared' : 'Personal'}
       </button>
       <button type="submit" aria-label="Add task" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-[color:var(--on-accent)] transition-transform active:scale-95" style={{ background: 'var(--accent)' }}><Plus size={20} /></button>
     </form>
@@ -280,7 +281,7 @@ function ComingUp({ className }: { className?: string }) {
   const [sel, setSel] = useState<number | null>(null)
   const base = startOfDay(new Date())
   const days = Array.from({ length: 7 }, (_, i) => addDays(base, i + 1))
-  const open = mine(tasks, me).filter(t => t.status !== 'done' && t.dueDate)
+  const open = visibleTo(tasks, me).filter(t => t.status !== 'done' && t.dueDate)
   const evs = events.filter(e => e.owner === me || e.scope === 'shared')
   const itemsFor = (d: Date): Item[] => [
     ...evs.filter(e => isSameDay(new Date(e.start), d)).map(e => ({ kind: 'event' as const, at: e.allDay ? startOfDay(d).toISOString() : e.start, id: e.id, title: e.title, allDay: e.allDay, shared: e.scope === 'shared' })),
@@ -351,7 +352,7 @@ function Together({ className }: { className?: string }) {
     <Widget title="Together" kanji="契" className={className} action={<WidgetLink to="/shared">Shared list</WidgetLink>}>
       {signed && !joined ? (
         <div className="mx-4 mb-1 shrink-0 space-y-2.5 rounded-2xl bg-white/[0.035] p-3">
-          <p className="text-base font-semibold text-bone-100">Invite your partner</p>
+          <p className="text-base font-semibold text-bone-100">{users[partner].name} has not joined yet. Send this link.</p>
           <InviteShare compact />
         </div>
       ) : <div className="mx-4 mb-1 flex shrink-0 items-center gap-3 rounded-2xl bg-white/[0.035] p-3">
@@ -364,7 +365,7 @@ function Together({ className }: { className?: string }) {
       <ScrollArea className="px-2 pb-5">
         <GroupLabel>Shared and open · {shared.length}</GroupLabel>
         {shared.length === 0
-          ? <p className="px-2.5 py-1 text-base text-bone-400 pretty">Nothing shared yet. Switch the Today box to Shared to write a task for both of you.</p>
+          ? <p className="px-2.5 py-1 text-base text-bone-400 pretty">Nothing shared yet. Every task you write shows here, unless you make it Personal.</p>
           : shared.map(t => <MiniTask key={t.id} task={t} showDue />)}
       </ScrollArea>
     </Widget>

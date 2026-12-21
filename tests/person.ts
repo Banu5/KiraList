@@ -1,7 +1,8 @@
 import type { PGlite } from '@electric-sql/pglite'
 import { SyncEngine, type Api, type Host, type Snapshot } from '@/cloud/engine'
 import { blankPages, type Item, type Pages } from '@/cloud/items'
-import type { Notice, Task, User } from '@/types'
+import { loginOf } from '@/cloud/config'
+import type { Notice, Task, User, UserId } from '@/types'
 import { newUser, rpc } from './db'
 
 /** One person on one device: their own copy of the notebook, wired to the real database functions. */
@@ -36,9 +37,10 @@ export class Person implements Host {
   onNotices(l: Notice[]) { this.notices.push(...l) }
   onTooLarge(i: Item) { this.tooLarge.push(i) }
 
-  static async start(pg: PGlite, name: string, code?: string) {
-    const p = new Person(pg, await newUser(pg))
-    await (code ? rpc(pg, p.uid, 'kl_join', { p_code: code, p_profile: { name } }) : rpc(pg, p.uid, 'kl_create_notebook', { p_profile: { name } }))
+  static async start(pg: PGlite, name: string, seat: UserId, invite?: string) {
+    const p = new Person(pg, await newUser(pg, loginOf(seat), invite))
+    await p.engine.sync()
+    p.me = { name }
     await p.engine.sync()
     return p
   }

@@ -7,7 +7,7 @@ import { Plus, Crosshair, Repeat2, FolderKanban, Target, Search } from 'lucide-r
 import { useStore, other } from '@/store/useStore'
 import { useUI } from '@/store/useUI'
 import { FLAT_NAV } from './nav'
-import { mine, sharedOnly, dueLabel } from '@/lib/tasks'
+import { visibleTo, dueLabel } from '@/lib/tasks'
 import { PriorityTag } from '@/components/kit'
 import { useSwitchUser } from './UserMenu'
 
@@ -39,7 +39,7 @@ export function CommandPalette() {
 
   const run = (fn: () => void) => { setOpen(false); setTimeout(fn, 60) }
   const onDevice = useCloud(s => s.phase === 'device')
-  const visible = [...mine(tasks, me), ...sharedOnly(tasks).filter(t => !t.assignees.includes(me))].filter(t => t.status !== 'done')
+  const visible = visibleTo(tasks, me).filter(t => t.status !== 'done')
 
   return (
     <D.Root open={open} onOpenChange={setOpen}>
@@ -56,7 +56,7 @@ export function CommandPalette() {
               <Command.Empty className="t-hand py-12 text-center text-3xl text-bone-400">No such name in the notebook.</Command.Empty>
               <Command.Group heading="Actions" className={group}>
                 <Command.Item className={item} onSelect={() => run(() => openQuickAdd())}><Plus size={19} />Write a new task<kbd className="ml-auto font-mono text-sm text-bone-500">N</kbd></Command.Item>
-                <Command.Item className={item} onSelect={() => run(() => openQuickAdd({ scope: 'shared' }))}><Plus size={19} />Write a shared task</Command.Item>
+                <Command.Item className={item} onSelect={() => run(() => openQuickAdd({ scope: 'shared', assignees: ['banis', 'hex'] }))}><Plus size={19} />Write a task for both of you</Command.Item>
                 <Command.Item className={item} onSelect={() => run(() => nav('/focus'))}><Crosshair size={19} />Start a focus session</Command.Item>
                 {onDevice && <Command.Item className={item} onSelect={() => run(() => switchUser(other(me)))}><Repeat2 size={19} />Pass the notebook to {users[other(me)].name}</Command.Item>}
               </Command.Group>

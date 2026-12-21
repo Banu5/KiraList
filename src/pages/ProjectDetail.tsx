@@ -47,6 +47,7 @@ export default function ProjectDetail() {
 
   if (!p) return <NotFound />
   const list = tasks.filter(t => t.projectId === p.id)
+  const preset = { projectId: p.id, scope: p.scope }
   const st = projectStats(p, tasks)
   const days = p.deadline ? differenceInCalendarDays(new Date(p.deadline), new Date()) : null
   const history = activity.filter(a => a.ref === p.id || list.some(t => t.id === a.ref)).slice(0, 12)
@@ -127,13 +128,13 @@ export default function ProjectDetail() {
             <SectionTitle title="Tasks" kanji="記" note={`${list.length - st.done} still open`} />
             <div className="flex gap-2">
               <div className="flex rounded-xl border border-white/10 p-1">{(['list', 'board'] as const).map(m => <button key={m} onClick={() => setMode(m)} className={cn('min-h-[40px] rounded-lg px-4 font-semibold capitalize', mode === m ? 'bg-white/10 text-bone-50' : 'text-bone-400')}>{m}</button>)}</div>
-              <button className="btn btn-primary" onClick={() => openQuickAdd({ projectId: p.id, scope: p.scope })}><Plus size={18} />Task</button>
+              <button className="btn btn-primary" onClick={() => openQuickAdd(preset)}><Plus size={18} />Task</button>
             </div>
           </div>
           <div className="mt-8">
             {list.length === 0 ? <EmptyState title="An unwritten chapter" body="This project has no tasks yet. Add the first one." /> : mode === 'list' ? (
               <div className="rounded-[24px] border border-white/[0.07] bg-ink-900/40 p-2">{list.sort((a, b) => (a.status === 'done' ? 1 : 0) - (b.status === 'done' ? 1 : 0)).map(t => <TaskRow key={t.id} task={t} />)}</div>
-            ) : <KanbanView tasks={list} scope={p.scope} />}
+            ) : <KanbanView tasks={list} preset={preset} />}
           </div>
         </section>
 

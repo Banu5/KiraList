@@ -4,13 +4,14 @@ import { List, Columns3, CalendarDays, GanttChart, Crosshair, Network, Search, X
 import { useStore, other } from '@/store/useStore'
 import { useUI } from '@/store/useUI'
 import { gsap, Flip, reducedMotion } from '@/lib/gsap'
-import { IMG, PRIORITIES, PRIORITY, STATUS, STATUSES, CATEGORIES } from '@/lib/constants'
-import { mine, sharedOnly, groupByDue, byPriority, byDue, isOverdue } from '@/lib/tasks'
+import { IMG, PRIORITIES, PRIORITY, STATUS, STATUSES, CATEGORIES, categoryName } from '@/lib/constants'
+import { sharedOnly, whose, groupByDue, byPriority, byDue, isOverdue, type Whose } from '@/lib/tasks'
 import { cn } from '@/lib/utils'
 import type { Priority, Status, Task, UserId } from '@/types'
 import { PageHero } from '@/components/kit/PageHero'
 import { Avatar, EmptyState, PriorityTag } from '@/components/kit'
 import { TaskRow } from '@/components/tasks/TaskBits'
+import { WhoseFilter } from '@/components/tasks/Pick'
 import { KanbanView } from '@/components/views/KanbanView'
 import { TimelineView } from '@/components/views/TimelineView'
 import { SingleView } from '@/components/views/SingleView'
@@ -49,7 +50,8 @@ function Tabs({ view, setView }: { view: ViewId; setView: (v: ViewId) => void })
   )
 }
 
-export default function TasksPage({ mode }: { mode: 'mine' | 'shared' }) {
+/** All Tasks is everything you can see. Shared Tasks leaves out your personal ones. */
+export default function TasksPage({ mode }: { mode: 'all' | 'shared' }) {
   const me = useStore(s => s.currentUser)!
   const users = useStore(s => s.users)
   const all = useStore(s => s.tasks)
@@ -62,7 +64,7 @@ export default function TasksPage({ mode }: { mode: 'mine' | 'shared' }) {
   const [q, setQ] = useState('')
   const [prio, setPrio] = useState<Priority[]>([])
   const [status, setStatus] = useState<Status | 'open' | 'all'>('open')
-  const [who, setWho] = useState<UserId | 'all'>('all')
+  const [who, setWho] = useState<Whose>('all')
   const [cat, setCat] = useState('')
   const [tag, setTag] = useState('')
   const [sort, setSort] = useState<Sort>('due')
@@ -70,7 +72,8 @@ export default function TasksPage({ mode }: { mode: 'mine' | 'shared' }) {
   const [showFilters, setShowFilters] = useState(false)
   const listRef = useRef<HTMLDivElement>(null)
 
-  const base = mode === 'mine' ? mine(all, me) : sharedOnly(all)
+  const pool = whose(all, me, 'all')
+  const base = useMemo(() => { const w = whose(all, me, who); return mode === 'shared' ? sharedOnly(w) : w }, [all, me, who, mode])
   const allTags = [...new Set(base.flatMap(t => t.tags))].sort()
 
   const filtered = useMemo(() => {
@@ -79,7 +82,6 @@ export default function TasksPage({ mode }: { mode: 'mine' | 'shared' }) {
     if (prio.length) r = r.filter(t => prio.includes(t.priority))
     if (status === 'open') r = r.filter(t => t.status !== 'done')
     else if (status !== 'all') r = r.filter(t => t.status === status)
-    if (who !== 'all') r = r.filter(t => t.assignees.includes(who))
     if (cat) r = r.filter(t => t.category === cat)
     if (tag) r = r.filter(t => t.tags.includes(tag))
     const s = [...r]
@@ -88,7 +90,7 @@ export default function TasksPage({ mode }: { mode: 'mine' | 'shared' }) {
     if (sort === 'created') s.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     if (sort === 'title') s.sort((a, b) => a.title.localeCompare(b.title))
     return s
-  }, [base, q, prio, status, who, cat, tag, sort])
+  }, [base, q, prio, status, cat, tag, sort])
 
   // Flip the list when filters change so rows glide instead of jumping
   const flipState = useRef<Flip.FlipState | null>(null)
@@ -112,13 +114,14 @@ export default function TasksPage({ mode }: { mode: 'mine' | 'shared' }) {
   const open = base.filter(t => t.status !== 'done')
   const overdue = base.filter(isOverdue).length
   const o = other(me)
-  const carry = (u: UserId) => open.filter(t => t.assignees.includes(u)).length
-  const activeFilters = prio.length + (who !== 'all' ? 1 : 0) + (cat ? 1 : 0) + (tag ? 1 : 0) + (status !== 'open' ? 1 : 0)
+  const preset = who === 'personal' ? { scope: 'personal' as const } : who === 'theirs' ? { assignees: [o] } : undefined
+  const carry = (u: UserId) => sharedOnly(pool).filter(t => t.status !== 'done').filter(t => t.assignees.includes(u)).length
+  const activeFilters = prio.length + (cat ? 1 : 0) + (tag ? 1 : 0) + (status !== 'open' ? 1 : 0)
 
   return (
     <div>
-      {mode === 'mine' ? (
-        <PageHero variant="wide" title="My Tasks" kanji="記" note={`${open.length} unwritten, ${overdue} overdue`} img={IMG.notebook_white_ink} imgClass="grade-mono opacity-60">
+      {mode === 'all' ? (
+        <PageHero variant="wide" title="All Tasks" kanji="記" note={`${open.length} unwritten, ${overdue} overdue`} img={IMG.notebook_white_ink} imgClass="grade-mono opacity-60">
           <button className="btn btn-primary" onClick={() => openQuickAdd()}><Plus size={19} />Write a task</button>
         </PageHero>
       ) : (
@@ -130,7 +133,7 @@ export default function TasksPage({ mode }: { mode: 'mine' | 'shared' }) {
                 <div><p className="t-num text-4xl text-bone-50">{carry(u)}</p><p className="text-sm text-bone-400">carried by {users[u].name}</p></div>
               </div>
             ))}
-            <button className="btn btn-primary" onClick={() => openQuickAdd({ scope: 'shared' })}><Plus size={19} />Shared task</button>
+            <button className="btn btn-primary" onClick={() => openQuickAdd({ scope: 'shared', assignees: ['banis', 'hex'] })}><Plus size={19} />Shared task</button>
           </div>
         </PageHero>
       )}
@@ -138,6 +141,7 @@ export default function TasksPage({ mode }: { mode: 'mine' | 'shared' }) {
       <div className="mx-auto max-w-[1400px] px-5 md:px-10">
         <div className="flex flex-wrap items-center gap-3 py-4">
           <Tabs view={view} setView={setView} />
+          <WhoseFilter value={who} onChange={f(setWho)} personal={mode === 'all'} className="w-full sm:w-auto" />
           <div className="relative ml-auto min-w-[220px] flex-1 md:max-w-[340px] md:flex-none">
             <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-bone-400" />
             <input value={q} onChange={e => f(setQ)(e.target.value)} placeholder="Filter by words or tags" className="field pl-11" aria-label="Filter tasks" />
@@ -165,13 +169,8 @@ export default function TasksPage({ mode }: { mode: 'mine' | 'shared' }) {
                 {STATUSES.map(s => <option key={s} value={s}>{STATUS[s].label}</option>)}
               </select>
             </label>
-            <label><span className="label">Assigned to</span>
-              <select className="field" value={who} onChange={e => f(setWho)(e.target.value as UserId | 'all')}>
-                <option value="all">Anyone</option><option value="banis">{users.banis.name}</option><option value="hex">{users.hex.name}</option>
-              </select>
-            </label>
             <label><span className="label">Category</span>
-              <select className="field" value={cat} onChange={e => f(setCat)(e.target.value)}><option value="">All categories</option>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select>
+              <select className="field" value={cat} onChange={e => f(setCat)(e.target.value)}><option value="">All categories</option>{CATEGORIES.map(c => <option key={c} value={c}>{categoryName(c)}</option>)}</select>
             </label>
             <label><span className="label">Tag</span>
               <select className="field" value={tag} onChange={e => f(setTag)(e.target.value)}><option value="">All tags</option>{allTags.map(t => <option key={t} value={t}>#{t}</option>)}</select>
@@ -183,7 +182,7 @@ export default function TasksPage({ mode }: { mode: 'mine' | 'shared' }) {
               <select className="field" value={group} onChange={e => f(setGroup)(e.target.value as Group)}><option value="due">When it is due</option><option value="priority">Priority</option><option value="status">Status</option><option value="project">Project</option></select>
             </label>
             {activeFilters > 0 && (
-              <button className="btn btn-ghost justify-self-start md:col-span-2 xl:col-span-4" onClick={() => { capture(); setPrio([]); setStatus('open'); setWho('all'); setCat(''); setTag('') }}><X size={18} />Clear filters</button>
+              <button className="btn btn-ghost justify-self-start md:col-span-2 xl:col-span-4" onClick={() => { capture(); setPrio([]); setStatus('open'); setCat(''); setTag('') }}><X size={18} />Clear filters</button>
             )}
           </div>
         )}
@@ -191,19 +190,19 @@ export default function TasksPage({ mode }: { mode: 'mine' | 'shared' }) {
         <div key={view} className="pb-10 pt-2" style={{ animation: 'page-in 0.16s ease-out' }}>
           {view === 'list' && (
             <div ref={listRef}>
-              {groups.length === 0 && <EmptyState title="Nothing matches" body="No task fits these filters. Loosen them, or write a new one." action={<button className="btn btn-primary" onClick={() => openQuickAdd({ scope: mode === 'shared' ? 'shared' : 'personal' })}>Write a task</button>} />}
+              {groups.length === 0 && <EmptyState title="Nothing matches" body="No task fits these filters. Loosen them, or write a new one." action={<button className="btn btn-primary" onClick={() => openQuickAdd(preset)}>Write a task</button>} />}
               {groups.map(([g, list]) => (
                 <section key={g} className="mb-10">
                   <div className="mb-2 flex items-baseline gap-4 border-b border-white/[0.07] pb-3">
                     <h2 className={cn('text-2xl font-bold tracking-tight', g === 'Overdue' ? 'text-blood-400' : 'text-bone-50')}>{g}</h2>
                     <span className="text-base font-semibold text-bone-400">{list.length} {list.length === 1 ? 'task' : 'tasks'}</span>
                   </div>
-                  <div>{list.map(t => <TaskRow key={t.id} task={t} showScope={mode === 'mine'} />)}</div>
+                  <div>{list.map(t => <TaskRow key={t.id} task={t} showScope={mode === 'all'} />)}</div>
                 </section>
               ))}
             </div>
           )}
-          {view === 'board' && <KanbanView tasks={filtered.concat(status === 'open' ? base.filter(t => t.status === 'done').slice(0, 8) : [])} scope={mode === 'shared' ? 'shared' : 'personal'} />}
+          {view === 'board' && <KanbanView tasks={filtered.concat(status === 'open' ? base.filter(t => t.status === 'done').slice(0, 8) : [])} preset={preset} />}
           {view === 'calendar' && <CalendarView tasks={filtered} withEvents={false} />}
           {view === 'timeline' && <TimelineView tasks={filtered} />}
           {view === 'focus' && <SingleView tasks={filtered} />}

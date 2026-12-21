@@ -35,7 +35,7 @@ export function UserMenu({ children, side = 'bottom', align = 'end' }: { childre
   const nav = useNavigate()
   const switchUser = useSwitchUser()
   const signOut = useSignOut()
-  const { phase, email, partner } = useCloud()
+  const { phase, partner } = useCloud()
   const trigger = useRef<HTMLButtonElement>(null)
   // back to the button as usual, but without the browser scrolling the page up to show it
   const backToButton = (e: Event) => { e.preventDefault(); trigger.current?.focus({ preventScroll: true }) }
@@ -47,12 +47,11 @@ export function UserMenu({ children, side = 'bottom', align = 'end' }: { childre
         <DM.Content side={side} align={align} sideOffset={10} onCloseAutoFocus={backToButton} className="k-pop z-[70] w-[300px] rounded-2xl border border-white/10 bg-ink-850/95 p-2 shadow-[0_30px_70px_-20px_rgba(0,0,0,0.95)] backdrop-blur-xl">
           <div className="flex items-center gap-3 px-3 pb-3 pt-2">
             <Avatar id={me} size={42} />
-            <div className="min-w-0"><p className="truncate font-bold text-bone-50">{users[me].name}</p><p className="truncate text-sm text-bone-400">{email}</p></div>
+            <div className="min-w-0"><p className="truncate font-bold text-bone-50">{users[me].name}</p><SyncLine /></div>
           </div>
-          <SyncLine className="px-3 pb-2" />
           <DM.Separator className="my-2 h-px bg-white/[0.07]" />
           <DM.Item onSelect={() => nav('/settings')} className={row}><Settings size={18} />Profile and settings</DM.Item>
-          <DM.Item onSelect={() => nav('/settings#account')} className={row}><Users size={18} className="shrink-0" /><span className="truncate">{partner ? `Sharing with ${users[other(me)].name}` : 'Invite someone'}</span></DM.Item>
+          <DM.Item onSelect={() => nav('/settings#account')} className={row}><Users size={18} className="shrink-0" /><span className="truncate">{partner ? `Sharing with ${users[other(me)].name}` : `Invite ${users[other(me)].name}`}</span></DM.Item>
           <DM.Item onSelect={signOut} className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 text-base font-semibold text-blood-300 outline-none data-[highlighted]:bg-blood-900/40"><LogOut size={18} />Sign out</DM.Item>
         </DM.Content>
       </DM.Portal>

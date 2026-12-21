@@ -2,14 +2,18 @@
 -- Paste this whole file into the Supabase SQL Editor and press Run. It is safe to run again.
 --
 -- How it works
---   A notebook has two seats. The app calls them 'banis' (first page) and 'hex' (second page);
---   those are only seat keys, the names people see come from their profiles.
+--   There is one notebook with two seats, 'banis' and 'hex'. Nobody else can have an account:
+--   kira.seat_of names the two logins, and a trigger on auth.users refuses all others.
+--   Whoever comes first simply chooses a password. The other person also needs the invite link.
 --   Every task, event, project, goal and so on is one row in kira.items.
 --   A row is visible to both people when it is shared, otherwise only to its owner.
 --   The tables live in a schema the web API cannot reach. The app can only call the kl_ functions
 --   below, and each of those checks who is asking.
 
 create schema if not exists kira;
+-- left over from when anyone could start or join a notebook
+drop function if exists public.kl_create_notebook(jsonb), public.kl_join(text, jsonb), public.kl_leave();
+drop function if exists kira.swap_seats(jsonb, boolean);
 revoke all on schema kira from public, anon, authenticated;
 
 create table if not exists kira.notebooks (
@@ -80,24 +84,6 @@ begin
   return p;
 end $$;
 
--- Used when someone moves to the other seat: only fields that hold a person are touched, never titles or text.
-create or replace function kira.swap_seats(j jsonb, p_person boolean default false) returns jsonb
-language plpgsql immutable set search_path = '' as $$
-begin
-  case jsonb_typeof(j)
-    when 'string' then
-      if p_person and j = '"banis"'::jsonb then return '"hex"'::jsonb; end if;
-      if p_person and j = '"hex"'::jsonb then return '"banis"'::jsonb; end if;
-      return j;
-    when 'array' then
-      return coalesce((select jsonb_agg(kira.swap_seats(e, p_person) order by n) from jsonb_array_elements(j) with ordinality as t (e, n)), '[]'::jsonb);
-    when 'object' then
-      return coalesce((select jsonb_object_agg(k, kira.swap_seats(v, k in ('owner', 'assignees', 'members', 'user', 'to', 'completedBy', 'trackingUser', 'author', 'assignee'))) from jsonb_each(j) as t (k, v)), '{}'::jsonb);
-    else
-      return j;
-  end case;
-end $$;
-
 -- Takes one person out of a shared notebook. What was shared stays with the one who remains.
 create or replace function kira.vacate(p_user uuid, p_notebook uuid) returns void
 language plpgsql volatile set search_path = '' as $$
@@ -113,9 +99,61 @@ begin
   update kira.notebooks set invite = kira.new_code() where id = p_notebook;
 end $$;
 
+/* ---------- who may have an account ---------- */
+
+-- The same two addresses as in src/cloud/config.ts. They are only login names, no mail is ever sent there.
+create or replace function kira.seat_of(p_email text) returns text
+language sql immutable set search_path = '' as $$
+  select case lower(p_email) when 'banis@banu5.github.io' then 'banis' when 'hex@banu5.github.io' then 'hex' end
+$$;
+
+create or replace function kira.clean_code(p_code text) returns text
+language sql immutable set search_path = '' as $$
+  select substr(c, 1, 4) || '-' || substr(c, 5, 4) || '-' || substr(c, 9, 4)
+  from (select upper(regexp_replace(p_code, '[^0-9A-Za-z]', '', 'g')) as c) t
+$$;
+
+-- Runs with every new account and seats it, or stops the account from being made.
+create or replace function kira.admit() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_seat text := kira.seat_of(new.email);
+  n kira.notebooks;
+begin
+  if v_seat is null then raise exception 'not_invited'; end if;
+  perform pg_advisory_xact_lock(hashtextextended('kiralist', 0));
+  delete from kira.notebooks b where not exists (select 1 from kira.members m where m.notebook_id = b.id);
+  select * into n from kira.notebooks order by created_at limit 1 for update;
+  if not found then
+    insert into kira.notebooks (invite) values (kira.new_code()) returning * into n;
+  elsif n.invite is null or n.invite <> coalesce(kira.clean_code(new.raw_user_meta_data ->> 'invite'), '') then
+    raise exception 'invite_not_found';
+  end if;
+  insert into kira.members (user_id, notebook_id, seat, rev) values (new.id, n.id, v_seat, kira.bump(n.id));
+  if (select count(*) from kira.members where notebook_id = n.id) > 1 then
+    update kira.notebooks set invite = null where id = n.id;
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists kiralist_admit on auth.users;
+create trigger kiralist_admit after insert on auth.users for each row execute function kira.admit();
+
 /* ---------- what the app can call ---------- */
 
--- Everything new since p_since. Null when this account has no notebook yet.
+-- For the front door, before anyone is signed in. Per seat: 'taken' asks for the password, 'free' lets
+-- the person choose one, 'waiting' means they need the invite link first. It says nothing else.
+create or replace function public.kl_door(p_code text default null) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_object_agg(s, case
+    when exists (select 1 from auth.users u where kira.seat_of(u.email) = s) then 'taken'
+    when not exists (select 1 from kira.members) then 'free'
+    when exists (select 1 from kira.notebooks where invite = kira.clean_code(p_code)) then 'free'
+    else 'waiting' end)
+  from unnest(array['banis', 'hex']) as t (s)
+$$;
+
+-- Everything new since p_since. Null when this account is gone.
 create or replace function public.kl_pull(p_since bigint default 0) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -220,74 +258,6 @@ begin
   return v_out;
 end $$;
 
-create or replace function public.kl_create_notebook(p_profile jsonb) returns void
-language plpgsql volatile security definer set search_path = '' as $$
-declare v_me uuid := kira.me(); v_id uuid;
-begin
-  perform pg_advisory_xact_lock(hashtextextended(v_me::text, 0));
-  if exists (select 1 from kira.members where user_id = v_me) then return; end if;
-  insert into kira.notebooks (rev, invite) values (1, kira.new_code()) returning id into v_id;
-  insert into kira.members (user_id, notebook_id, seat, profile, rev) values (v_me, v_id, 'banis', kira.check_profile(p_profile), 1);
-end $$;
-
--- Takes the free seat. Someone who already writes alone brings their pages along.
-create or replace function public.kl_join(p_code text, p_profile jsonb default null) returns void
-language plpgsql volatile security definer set search_path = '' as $$
-declare
-  v_me uuid := kira.me();
-  v_code text := upper(regexp_replace(coalesce(p_code, ''), '[^0-9A-Za-z]', '', 'g'));
-  n kira.notebooks;
-  old kira.members;
-  v_seat text;
-  v_rev bigint;
-begin
-  perform pg_advisory_xact_lock(hashtextextended(v_me::text, 0));
-  v_code := substr(v_code, 1, 4) || '-' || substr(v_code, 5, 4) || '-' || substr(v_code, 9, 4);
-  select * into n from kira.notebooks where invite = v_code for update;
-  if not found then raise exception 'invite_not_found'; end if;
-  select * into old from kira.members where user_id = v_me;
-  if old.notebook_id = n.id then raise exception 'own_invite'; end if;
-  if old.user_id is not null and exists (select 1 from kira.members where notebook_id = old.notebook_id and user_id <> v_me) then
-    raise exception 'leave_first';
-  end if;
-
-  select s into v_seat from unnest(array['banis', 'hex']) as t (s)
-    where not exists (select 1 from kira.members where notebook_id = n.id and seat = s) order by s limit 1;
-  if v_seat is null then raise exception 'notebook_full'; end if;
-  v_rev := kira.bump(n.id);
-
-  if old.user_id is null then
-    insert into kira.members (user_id, notebook_id, seat, profile, rev) values (v_me, n.id, v_seat, kira.check_profile(p_profile), v_rev);
-  else
-    insert into kira.items (notebook_id, id, kind, owner, shared, was_shared, data, rev)
-      select n.id, id, kind, v_me, shared, shared, case when v_seat = old.seat then data else kira.swap_seats(data) end, v_rev
-      from kira.items where notebook_id = old.notebook_id and not deleted
-      on conflict do nothing;
-    update kira.members set notebook_id = n.id, seat = v_seat, rev = v_rev, joined_at = now(),
-      profile = coalesce(kira.check_profile(coalesce(p_profile, profile)), profile) where user_id = v_me;
-    delete from kira.notebooks where id = old.notebook_id;
-  end if;
-  update kira.notebooks set invite = null where id = n.id;
-end $$;
-
--- Start a notebook of your own again. You take your private pages and a copy of everything shared.
-create or replace function public.kl_leave() returns void
-language plpgsql volatile security definer set search_path = '' as $$
-declare v_me uuid := kira.me(); old kira.members; v_id uuid;
-begin
-  perform pg_advisory_xact_lock(hashtextextended(v_me::text, 0));
-  select * into old from kira.members where user_id = v_me;
-  if not found then raise exception 'no_notebook'; end if;
-  perform 1 from kira.notebooks where id = old.notebook_id for update;
-  if not exists (select 1 from kira.members where notebook_id = old.notebook_id and user_id <> v_me) then raise exception 'alone'; end if;
-  insert into kira.notebooks (rev, invite) values (1, kira.new_code()) returning id into v_id;
-  insert into kira.items (notebook_id, id, kind, owner, shared, was_shared, data, rev)
-    select v_id, id, kind, v_me, shared, shared, data, 1 from kira.items
-    where notebook_id = old.notebook_id and not deleted and (shared or owner = v_me);
-  perform kira.vacate(v_me, old.notebook_id);
-  update kira.members set notebook_id = v_id, rev = 1, joined_at = now() where user_id = v_me;
-end $$;
-
 create or replace function public.kl_save_profile(p_profile jsonb) returns void
 language plpgsql volatile security definer set search_path = '' as $$
 declare v_me uuid := kira.me(); v_id uuid; v_rev bigint;
@@ -331,17 +301,18 @@ begin
   delete from auth.users where id = v_me;
 end $$;
 
-/* ---------- only signed-in people may call these, and nobody may call the helpers ---------- */
+/* ---------- only signed-in people may call these (the door is open to all), and nobody may call the helpers ---------- */
 
 revoke all on all functions in schema kira from public, anon, authenticated;
 do $$
 declare f text;
 begin
   foreach f in array array[
-    'public.kl_pull(bigint)', 'public.kl_push(jsonb)', 'public.kl_create_notebook(jsonb)', 'public.kl_join(text, jsonb)',
-    'public.kl_leave()', 'public.kl_save_profile(jsonb)', 'public.kl_new_invite()', 'public.kl_delete_account()'
+    'public.kl_door(text)', 'public.kl_pull(bigint)', 'public.kl_push(jsonb)',
+    'public.kl_save_profile(jsonb)', 'public.kl_new_invite()', 'public.kl_delete_account()'
   ] loop
     execute format('revoke all on function %s from public, anon', f);
     execute format('grant execute on function %s to authenticated', f);
   end loop;
 end $$;
+grant execute on function public.kl_door(text) to anon;

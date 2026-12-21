@@ -7,25 +7,26 @@ import { useTimer } from '@/store/useTimer'
 import { useUI } from '@/store/useUI'
 import { SyncEngine, profileOf, type Host, type Snapshot } from './engine'
 import { ALL_KINDS, KINDS, PAGE_KEYS, blankPages, pagesFor, type Item, type Pages } from './items'
-import { deviceOnly, gate, loadPrefs, savePrefs, setDeviceOnly } from './gate'
-import { forgetInvite } from './invite'
+import { CLOUD_ON, loginOf } from './config'
+import { gate, loadPrefs, savePrefs } from './gate'
+import { forgetInvite, pendingInvite } from './invite'
+import { same } from './merge'
 
-/** device: no account, everything stays in this browser. The rest is the way from the front door to an open notebook. */
-export type Phase = 'device' | 'opening' | 'signed-out' | 'setup' | 'ready'
+/** device: no server is set up, everything stays in this browser. The rest is the way from the front door to an open notebook. */
+export type Phase = 'device' | 'opening' | 'signed-out' | 'ready'
 export type SyncState = 'saved' | 'saving' | 'offline' | 'error'
 
 interface CloudState {
   phase: Phase
   /** Why opening the notebook failed, if it did. */
   trouble: string | null
-  email: string
   sync: SyncState
   invite: string | null
-  /** Has someone taken the other page? */
+  /** Has the other person joined? */
   partner: boolean
 }
 
-export const useCloud = create<CloudState>(() => ({ phase: deviceOnly() ? 'device' : 'opening', trouble: null, email: '', sync: 'saved', invite: null, partner: false }))
+export const useCloud = create<CloudState>(() => ({ phase: CLOUD_ON ? 'opening' : 'device', trouble: null, sync: 'saved', invite: null, partner: false }))
 const set = useCloud.setState
 
 type Client = typeof import('./client')
@@ -35,18 +36,14 @@ const load = async () => (client ??= await import('./client'))
 /* ---------- plain words for what can go wrong ---------- */
 
 const WORDS: [RegExp, string][] = [
-  [/invalid login credentials/i, 'That email and password do not match.'],
-  [/already registered|already been registered/i, 'There is already an account with that email. Sign in instead.'],
-  [/email not confirmed/i, 'This email still has to be confirmed. Open the link in the message you were sent, then sign in.'],
+  [/invalid login credentials/i, 'That is not the right password.'],
+  [/already registered|already been registered/i, 'This page already has a password. Go back and enter it.'],
+  [/database error saving new user/i, 'That invite link has been used or replaced. Ask for a new one.'],
+  [/email not confirmed/i, 'Turn off Confirm email in the Supabase project, then try again.'],
   [/password.*(at least|short|weak|characters)|weak.?password/i, 'Choose a longer password, at least 8 characters.'],
-  [/valid(ate)? email|invalid.*email|email.*invalid/i, 'That does not look like an email address.'],
   [/different from the old/i, 'The new password has to be different from the old one.'],
-  [/signups? not allowed|signup.*disabled/i, 'New accounts are closed at the moment.'],
   [/rate limit|too many|security purposes/i, 'Too many tries in a short time. Wait a minute and try again.'],
-  [/invite_not_found/, 'That invite code does not work. It may have been used or replaced, so ask for a new one.'],
-  [/own_invite/, 'That is your own invite. Send it to the person you want to write with.'],
-  [/notebook_full/, 'That notebook already has two people.'],
-  [/leave_first/, 'You already share a notebook. Leave it first, then join the new one.'],
+  [/notebook_full/, 'You are both here already, so no invite is needed.'],
   [/could not find the function|schema cache/i, 'The database is not set up yet. Run supabase/schema.sql in the Supabase SQL Editor, then try again.'],
   [/invalid api key|no api key/i, 'The Supabase key in src/cloud/config.ts is not right.'],
   [/failed to fetch|networkerror|load failed|network request failed/i, 'No connection to the server. Check your internet and try again.'],
@@ -64,12 +61,12 @@ const readSnap = (uid: string): Snapshot | null => {
   try { const s = JSON.parse(localStorage.getItem(snapKey(uid)) ?? 'null'); return s?.v === 1 && s.notebook ? s : null } catch { return null }
 }
 
-let open: { uid: string; engine: SyncEngine; now: () => Promise<void>; stop: () => void } | null = null
+let open: { uid: string; engine: SyncEngine; now: () => Promise<void>; tell: () => void; stop: () => void } | null = null
 
 const seatOf = (e: SyncEngine, seat: UserId): User => {
   const blank = freshUsers()[seat]
   const p = e.profiles[seat]
-  return { ...blank, name: 'Your partner', ...p, id: seat }
+  return { ...blank, ...p, id: seat }
 }
 
 function start(uid: string, client: Client, snap: Snapshot | null) {
@@ -112,7 +109,12 @@ function start(uid: string, client: Client, snap: Snapshot | null) {
       if (fetchToo) lastFetch = Date.now()
       const r = await engine.sync(fetchToo)
       if (ended) return
-      if (r === 'none') { finish(); set({ phase: 'setup' }); return }
+      if (r === 'none') { // the account was deleted on another device
+        localStorage.removeItem(snapKey(uid))
+        void client.supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+        shut('signed-out')
+        return
+      }
       tries = 0
       if (r === 'sent') channel?.tell()
       if (channelFor !== engine.notebook) {
@@ -162,7 +164,7 @@ function start(uid: string, client: Client, snap: Snapshot | null) {
 
   useStore.setState({ ...blankPages(), prefs: { ...useStore.getState().prefs, ...(loadPrefs() as Partial<Prefs> | null) } })
   if (snap) engine.restore(snap)
-  open = { uid, engine, now: () => run(true), stop: finish }
+  open = { uid, engine, now: () => run(true), tell: () => channel?.tell(), stop: finish }
 }
 
 /** Puts the notebook of this account away and brings back the one kept on this device, if any. */
@@ -174,20 +176,20 @@ function shut(phase: Phase) {
     gate.account = false
     void useStore.persist.rehydrate()
   }
-  set({ phase, email: '', invite: null, partner: false, sync: 'saved', trouble: null })
+  set({ phase, invite: null, partner: false, sync: 'saved', trouble: null })
 }
 
 async function enter(session: Session) {
   if (open?.uid === session.user.id) return
   open?.stop()
   const c = await load()
-  set({ email: session.user.email ?? '', trouble: null })
+  set({ trouble: null })
   const snap = readSnap(session.user.id)
   start(session.user.id, c, snap)
-  if (snap) { set({ phase: 'ready' }); open!.now().catch(() => {}); return } // open at once from this device, then catch up
+  if (snap) { set({ phase: 'ready' }); bringDevice(); open!.now().catch(() => {}); return } // open at once from this device, then catch up
   try {
     await open!.now()
-    if (open) set({ phase: 'ready' })
+    if (open) { set({ phase: 'ready' }); bringDevice() }
   } catch (e) {
     open?.stop()
     set({ phase: 'opening', trouble: explain(e) })
@@ -197,7 +199,7 @@ async function enter(session: Session) {
 /** Called once when the app starts, and again by the retry button. */
 let watching = false
 export async function openCloud() {
-  if (deviceOnly() || open) return
+  if (!CLOUD_ON || open) return
   set({ phase: 'opening', trouble: null })
   try {
     const { supabase } = await load()
@@ -212,21 +214,25 @@ export async function openCloud() {
 
 /* ---------- what the screens can do ---------- */
 
-export async function signIn(email: string, password: string) {
+/** What the front door shows for a seat: ask for the password, let them choose one, or wait for an invite link. */
+export type Door = Record<UserId, 'taken' | 'free' | 'waiting'>
+export const readDoor = async () => (await load()).call<Door>('kl_door', { p_code: pendingInvite() || null })
+
+export async function signIn(seat: UserId, password: string) {
   const { supabase } = await load()
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+  const { data, error } = await supabase.auth.signInWithPassword({ email: loginOf(seat), password })
   if (error) throw error
   await enter(data.session)
 }
 
-/** Returns 'confirm' when the project still insists on a confirmation email. */
-export async function signUp(email: string, password: string): Promise<'in' | 'confirm'> {
+/** The first visit: the password is chosen here. The database seats the person, or refuses when the invite is not right. */
+export async function claim(seat: UserId, password: string) {
   const { supabase } = await load()
-  const { data, error } = await supabase.auth.signUp({ email, password })
+  const { data, error } = await supabase.auth.signUp({ email: loginOf(seat), password, options: { data: { invite: pendingInvite() } } })
   if (error) throw error
-  if (!data.session) return 'confirm'
+  if (!data.session) throw new Error('email not confirmed')
+  forgetInvite() // used up
   await enter(data.session)
-  return 'in'
 }
 
 export async function signOut() {
@@ -249,25 +255,6 @@ export async function signOutAnyway() {
   shut('signed-out')
 }
 
-/** The two ways to get a notebook on the first visit. */
-export async function setUp(profile: Partial<User>, code?: string) {
-  const c = await load()
-  const p = profileOf({ ...freshUsers()[code ? 'hex' : 'banis'], ...profile })
-  await (code ? c.call('kl_join', { p_code: code, p_profile: p }) : c.call('kl_create_notebook', { p_profile: p }))
-  forgetInvite() // used up, so nothing asks to join again
-  const { data } = await c.supabase.auth.getSession()
-  if (!data.session) throw new Error('signed_out')
-  await enter(data.session)
-}
-
-const moveWith = async (fn: (c: Client) => Promise<unknown>) => {
-  const c = await load()
-  if (!open) throw new Error('signed_out')
-  await open.engine.move(() => fn(c))
-  await open.now()
-}
-export const joinNotebook = (code: string) => moveWith(c => c.call('kl_join', { p_code: code }))
-export const leaveNotebook = () => moveWith(c => c.call('kl_leave'))
 export async function newInvite() { const c = await load(); set({ invite: await c.call<string>('kl_new_invite') }); await open?.now() }
 
 export async function changePassword(password: string) {
@@ -280,6 +267,7 @@ export async function deleteAccount() {
   const c = await load()
   const uid = open?.uid
   await c.call('kl_delete_account')
+  open?.tell() // so the other person sees at once that the seat is free
   open?.stop()
   if (uid) localStorage.removeItem(snapKey(uid))
   await c.supabase.auth.signOut({ scope: 'local' }).catch(() => {})
@@ -287,26 +275,25 @@ export async function deleteAccount() {
 }
 
 export const retrySync = () => open?.now().catch(() => {})
-/** Without an account, on this device only. */
-export function goDevice() { setDeviceOnly(true); shut('device') }
-export function goAccount() { setDeviceOnly(false); void openCloud() }
 
 export const inviteLink = (code: string) => `${location.origin}${import.meta.env.BASE_URL}?invite=${code}`
 
-/* ---------- bringing in pages written without an account ---------- */
+/* ---------- bringing in pages written before there was a password ---------- */
 
-export interface DeviceNotebook { pages: Partial<Pages>; users: Record<UserId, User>; last: UserId; count: Record<UserId, number> }
-
-/** The notebook kept in this browser from before there was an account. Null when it is blank. */
-export function deviceNotebook(): DeviceNotebook | null {
+/** What this person wrote in this browser before signing in comes along once. The old copy stays where it is. */
+function bringDevice() {
+  const s = useStore.getState(), me = s.currentUser
+  const done = `kiralist.brought.${me}`
+  if (!me || localStorage.getItem(done)) return
   try {
-    const s = JSON.parse(localStorage.getItem('kiralist.v1') ?? 'null')?.state
-    if (!s) return null
-    const n = (u: UserId) => { const p = pagesFor(s, u, u); return p.tasks.length + p.events.length + p.projects.length + p.goals.length }
-    const count = { banis: n('banis'), hex: n('hex') }
-    if (!count.banis && !count.hex) return null
-    return { pages: s, users: { ...freshUsers(), ...s.users }, last: s.currentUser === 'hex' || !count.banis ? 'hex' : 'banis', count }
-  } catch { return null }
+    const old = JSON.parse(localStorage.getItem('kiralist.v1') ?? 'null')?.state as (Partial<Pages> & { users?: Record<UserId, User> }) | undefined
+    if (old) {
+      const n = bringIn(old, me), was = old.users?.[me]
+      if (was && same(profileOf(s.users[me]), profileOf(freshUsers()[me]))) s.updateUser(me, profileOf(was))
+      if (n) useUI.getState().toast({ kind: 'success', title: 'Your tasks came along', body: `${n} ${n === 1 ? 'task' : 'tasks'} from this browser.` })
+    }
+    localStorage.setItem(done, '1')
+  } catch { /* unreadable or full storage: the notebook opens without them */ }
 }
 
 /** Adds one person's pages to the open notebook. Items that are already there are left alone. */

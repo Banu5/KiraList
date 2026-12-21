@@ -303,18 +303,14 @@ html.lenis, html.lenis body { height: auto; }
 
 /* Calendar status dots: each status has its own color and rhythm. Opacity only, so a full month stays cheap. */
 @layer components {
-  .st-dot { position: relative; display: inline-block; flex: none; width: 10px; height: 10px; margin: 0 2px; border-radius: 50%; background: currentColor; animation: st-todo 3.2s ease-in-out infinite; }
+  .st-dot { position: relative; display: inline-block; flex: none; width: 10px; height: 10px; margin: 0 2px; border-radius: 50%; background: currentColor; }
   .st-dot::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; background: currentColor; opacity: 0.28; }
   .st-small { width: 8px; height: 8px; margin: 0; }
   .st-small::after { inset: -2px; }
-  .st-doing { animation-name: st-doing; }
-  .st-review { animation-name: st-review; }
-  .st-late { animation-name: st-late; animation-timing-function: linear; }
+  .st-wash { position: absolute; inset: 0; background: currentColor; background: color-mix(in oklab, currentColor 26%, transparent); pointer-events: none; }
+  .st-blink { animation: st-blink 1.6s ease-in-out infinite; }
 }
-@keyframes st-todo { 0%, 100% { opacity: 1 } 50% { opacity: 0.35 } }
-@keyframes st-doing { 0%, 100% { opacity: 1 } 50% { opacity: 0.12 } }
-@keyframes st-review { 0%, 26%, 52%, 100% { opacity: 1 } 13%, 39% { opacity: 0.12 } }
-@keyframes st-late { 0%, 45%, 100% { opacity: 1 } 55%, 90% { opacity: 0.1 } }
+@keyframes st-blink { 0%, 100% { opacity: 1 } 50% { opacity: 0.12 } }
 
 /* Reduced motion: go straight to the result */
 @media (prefers-reduced-motion: reduce) {

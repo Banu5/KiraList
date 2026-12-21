@@ -1,5 +1,5 @@
 import type { Notice, User, UserId } from '@/types'
-import { ALL_KINDS, KINDS, blankPages, indexOf, swapSeats, type Item, type Kind, type Pages } from './items'
+import { ALL_KINDS, KINDS, blankPages, indexOf, type Item, type Kind, type Pages } from './items'
 import { merge3, plain, same } from './merge'
 
 export interface Row { id: string; kind: Kind; rev: number; data?: unknown; gone?: boolean }
@@ -75,20 +75,11 @@ export class SyncEngine {
     return run
   }
 
-  /** Sends what is new here and, unless told otherwise, fetches what is new there. Returns 'none' when the account has no notebook. */
+  /** Sends what is new here and, unless told otherwise, fetches what is new there. Returns 'none' when the account is gone. */
   sync(fetchToo = true): Promise<'ok' | 'sent' | 'none'> {
     return this.lock(async () => {
       if ((fetchToo || !this.notebook) && !(await this.fetch())) return 'none'
       return (await this.send()) ? 'sent' : 'ok'
-    })
-  }
-
-  /** Runs something that moves this account to another notebook, after everything here is safely stored. */
-  move(fn: () => Promise<unknown>): Promise<void> {
-    return this.lock(async () => {
-      if (this.notebook) { await this.fetch(); await this.send() }
-      await fn()
-      await this.fetch()
     })
   }
 
@@ -100,7 +91,7 @@ export class SyncEngine {
     const first = !this.notebook
     if (p.notebook !== this.notebook) {
       if (this.cursor > 0) p = (await this.api.pull(0)) ?? p
-      this.moveTo(p)
+      this.open(p)
     }
     const people = first || !same(p.seats, this.seats) || p.invite !== this.invite || Object.keys(p.profiles).length > 0
     this.seats = p.seats
@@ -124,26 +115,13 @@ export class SyncEngine {
   /** Set while people are being announced: what this person's own profile should now be. */
   mineMerged: Partial<User> | null = null
 
-  private moveTo(p: Pull) {
-    // edits made here that never reached the old notebook come along to the new one
-    const waiting = this.notebook ? this.diff().filter(c => !c.gone) : []
-    const old = this.shadow, swap = this.notebook && p.seat !== this.seat
+  private open(p: Pull) {
     this.notebook = p.notebook
     this.seat = p.seat
     this.profiles = {}
     this.cursor = 0
     this.shadow = new Map()
     this.host.setPages(blankPages())
-    if (!waiting.length) return
-    const arrived = new Map(p.items.map(r => [r.id, r]))
-    const pages = blankPages()
-    for (const c of waiting) {
-      const at = <T,>(v: T) => (swap ? swapSeats(v) : v)
-      const base = old.get(c.id), there = arrived.get(c.id)
-      if (there && base) this.shadow.set(c.id, { kind: c.kind, rev: -1, data: at(base.data) })
-      ;(pages[KINDS[c.kind].key] as Item[]).push(at(c.data) as Item)
-    }
-    this.host.setPages(pages)
   }
 
   /** Brings rows from the server into the notebook, keeping edits that are still waiting to be sent. */

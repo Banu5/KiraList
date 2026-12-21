@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { addDays, format, getDay, getHours, isSameDay, startOfDay, subDays } from 'date-fns'
 import { useStore, other } from '@/store/useStore'
 import { useCloud } from '@/cloud/useCloud'
-import { HORIZON, IMG, USERS_META } from '@/lib/constants'
+import { categoryName, HORIZON, IMG, USERS_META } from '@/lib/constants'
 import { fmtMins } from '@/lib/tasks'
 import { cn } from '@/lib/utils'
 import type { Horizon, UserId } from '@/types'
@@ -76,7 +76,7 @@ export default function Analytics() {
     tasks.forEach(t => {
       let m = Math.round(t.timeLogs.filter(l => l.user === me && new Date(l.start) >= start).reduce((a, l) => a + (new Date(l.end).getTime() - new Date(l.start).getTime()), 0) / 60000)
       m += focusBy(me).filter(f => f.taskId === t.id).reduce((a, f) => a + f.minutes, 0)
-      if (m) cat.set(t.category, (cat.get(t.category) ?? 0) + m)
+      if (m) cat.set(categoryName(t.category), (cat.get(categoryName(t.category)) ?? 0) + m)
     })
     const unlinked = focusBy(me).filter(f => !f.taskId).reduce((a, f) => a + f.minutes, 0)
     if (unlinked) cat.set('Unassigned focus', (cat.get('Unassigned focus') ?? 0) + unlinked)

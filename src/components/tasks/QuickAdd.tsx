@@ -2,16 +2,17 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { addDays, format, setHours, setMinutes } from 'date-fns'
 import { useStore, other } from '@/store/useStore'
 import { useUI } from '@/store/useUI'
-import { PRIORITIES, PRIORITY, CATEGORIES } from '@/lib/constants'
+import { PRIORITIES, PRIORITY, CATEGORIES, categoryName } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 import type { Priority, Scope, UserId } from '@/types'
-import { Avatar, Modal, PriorityTag } from '@/components/kit'
+import { Modal, PriorityTag } from '@/components/kit'
+import { AssignPick, VisibilityPick } from '@/components/tasks/Pick'
 import { DateField } from '@/components/kit/DateField'
 
 /** What to type after @ for each person: the first word of their name. Two people with the same name become @me and @partner. */
 function handles(users: Record<UserId, { name: string }>, me: UserId): Record<UserId, string> {
   const h = (u: UserId) => users[u].name.toLowerCase().match(/[\p{L}\d_-]+/u)?.[0] ?? ''
-  const o = other(me), mine = h(me) || 'me', theirs = users[o].name === 'Your partner' ? 'partner' : h(o) || 'partner'
+  const o = other(me), mine = h(me) || 'me', theirs = h(o) || 'partner'
   return (mine === theirs ? { [me]: 'me', [o]: 'partner' } : { [me]: mine, [o]: theirs }) as Record<UserId, string>
 }
 
@@ -49,7 +50,8 @@ export function QuickAdd() {
   const addTask = useStore(s => s.addTask)
   const [raw, setRaw] = useState('')
   const [priority, setPriority] = useState<Priority>('medium')
-  const [scope, setScope] = useState<Scope>('personal')
+  const [scope, setScope] = useState<Scope>('shared')
+  const [assignees, setAssignees] = useState<UserId[]>([me])
   const [due, setDue] = useState('')
   const [projectId, setProjectId] = useState('')
   const [category, setCategory] = useState('Personal')
@@ -59,7 +61,8 @@ export function QuickAdd() {
   useEffect(() => {
     if (!open) return
     setRaw(''); setPriority('medium'); setInvalid(false)
-    setScope(preset?.scope ?? 'personal')
+    setScope(preset?.scope ?? 'shared')
+    setAssignees(preset?.assignees ?? [me])
     setDue(preset?.dueDate ? format(new Date(preset.dueDate), "yyyy-MM-dd'T'HH:mm") : '')
     setProjectId(preset?.projectId ?? '')
     setTimeout(() => input.current?.focus(), 80)
@@ -67,24 +70,26 @@ export function QuickAdd() {
 
   const at = handles(users, me)
   const parsed = useMemo(() => parse(raw, at), [raw, at.banis, at.hex])
+  // a name typed as @hex counts as picking that person; a task for the other person is always shared
+  const who = parsed.assignees.length ? parsed.assignees : assignees
+  const seen: Scope = who.some(u => u !== me) ? 'shared' : scope
+  const them = users[other(me)].name
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!parsed.title) { setInvalid(true); input.current?.focus(); return }
-    const sc: Scope = parsed.assignees.some(a => a !== me) ? 'shared' : scope
-    const assignees: UserId[] = parsed.assignees.length ? parsed.assignees : sc === 'shared' ? [me, other(me)] : [me]
     const t = addTask({
-      title: parsed.title, priority: parsed.priority ?? priority, scope: sc, assignees, tags: parsed.tags, category,
+      title: parsed.title, priority: parsed.priority ?? priority, scope: seen, assignees: who, tags: parsed.tags, category,
       dueDate: parsed.due?.toISOString() ?? (due ? new Date(due).toISOString() : undefined), projectId: projectId || undefined,
       status: preset?.status ?? 'todo',
     })
-    toast({ kind: 'success', title: 'Written in the notebook', body: t.title, link: `${sc === 'shared' ? '/shared' : '/tasks'}?task=${t.id}` })
+    toast({ kind: 'success', title: who.includes(me) ? 'Written in the notebook' : `Assigned to ${them}`, body: t.title, link: `/tasks?task=${t.id}` })
     close()
   }
 
   return (
-    <Modal open={open} onOpenChange={v => !v && close()} title="Write a task" className="w-[min(94vw,700px)]">
-      <form onSubmit={submit} className="mt-6 space-y-6">
+    <Modal open={open} onOpenChange={v => !v && close()} title="Write a task" className="w-[min(94vw,760px)]">
+      <form onSubmit={submit} className="mt-5 space-y-5">
         <div className="ruled relative rounded-2xl border border-white/10 bg-ink-950/70 px-5 pb-3 pt-4">
           <span className="absolute bottom-0 left-12 top-0 w-px bg-blood-700/50" />
           <input
@@ -120,13 +125,11 @@ export function QuickAdd() {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <span className="label">Whose task</span>
-            <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => setScope('personal')} className={cn('flex min-h-[52px] items-center justify-center gap-2 rounded-xl border font-semibold transition-all', scope === 'personal' ? 'border-white/30 bg-white/[0.06]' : 'border-white/10 text-bone-300')}><Avatar id={me} size={26} />Mine</button>
-              <button type="button" onClick={() => setScope('shared')} className={cn('flex min-h-[52px] items-center justify-center gap-2 rounded-xl border font-semibold transition-all', scope === 'shared' ? 'border-white/30 bg-white/[0.06]' : 'border-white/10 text-bone-300')}><span className="-space-x-2 inline-flex"><Avatar id="banis" size={24} /><Avatar id="hex" size={24} /></span>Shared</button>
-            </div>
-          </div>
+          <AssignPick value={who} onChange={setAssignees} />
+          <VisibilityPick value={seen} onChange={v => { setScope(v); if (v === 'personal') setAssignees([me]) }} />
+          <p aria-live="polite" className="-mt-1 text-base text-bone-300 sm:col-span-2">{seen === 'personal' ? 'Only you can see this task.' : who.includes(me) ? `You and ${them} can both see this task.` : `${them} gets this task, and you can still see it.`}</p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-3">
           <div><span className="label">Deadline</span><DateField label="Deadline" time value={due} onChange={setDue} placeholder="No deadline" /></div>
           <label><span className="label">Project</span>
             <select className="field" value={projectId} onChange={e => setProjectId(e.target.value)}>
@@ -135,7 +138,7 @@ export function QuickAdd() {
             </select>
           </label>
           <label><span className="label">Category</span>
-            <select className="field" value={category} onChange={e => setCategory(e.target.value)}>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select>
+            <select className="field" value={category} onChange={e => setCategory(e.target.value)}>{CATEGORIES.map(c => <option key={c} value={c}>{categoryName(c)}</option>)}</select>
           </label>
         </div>
         <div className="flex items-center justify-end gap-3 pt-2">

@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { NoticeType } from '@/types'
+import type { NoticeType, Scope, UserId } from '@/types'
 
 export interface Toast { id: string; kind: NoticeType | 'success' | 'error' | 'info'; title: string; body?: string; link?: string }
 
@@ -8,7 +8,7 @@ interface UIState {
   achievementQueue: string[]
   commandOpen: boolean
   quickAddOpen: boolean
-  quickAddPreset: { scope?: 'personal' | 'shared'; dueDate?: string; projectId?: string; status?: 'todo' | 'doing' | 'review' | 'done' } | null
+  quickAddPreset: { scope?: Scope; assignees?: UserId[]; dueDate?: string; projectId?: string; status?: 'todo' | 'doing' | 'review' | 'done' } | null
   celebrate: { x: number; y: number; n: number } | null
   booted: boolean
   toast: (t: Omit<Toast, 'id'>) => void

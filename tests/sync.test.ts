@@ -1,8 +1,9 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { PGlite } from '@electric-sql/pglite'
 import { same } from '@/cloud/merge'
+import { visibleTo } from '@/lib/tasks'
 import type { Comment, Notice } from '@/types'
-import { openDb, rpc } from './db'
+import { empty, openDb } from './db'
 import { Person } from './person'
 
 let pg: PGlite, ann: Person, ben: Person
@@ -10,7 +11,7 @@ const both = async () => { for (const p of [ann, ben, ann, ben]) await p.sync() 
 const say = (id: string, author: 'banis' | 'hex'): Comment => ({ id, author, text: id, at: '2026-01-01' })
 
 beforeAll(async () => { pg = await openDb() })
-beforeEach(async () => { ann = await Person.start(pg, 'Ann'); ben = await Person.start(pg, 'Ben', ann.engine.invite!); await both() })
+beforeEach(async () => { await empty(pg); ann = await Person.start(pg, 'Ann', 'banis'); ben = await Person.start(pg, 'Ben', 'hex', ann.engine.invite!); await both() })
 
 describe('two people, one notebook', () => {
   it('shares shared tasks and keeps personal ones apart', async () => {
@@ -18,6 +19,11 @@ describe('two people, one notebook', () => {
     await both()
     expect(ann.ids()).toEqual(['mine', 'ours']); expect(ben.ids()).toEqual(['his', 'ours'])
     expect(ann.engine.profiles.hex?.name).toBe('Ben'); expect(ann.engine.invite).toBeNull()
+  })
+  it('shows a task to the one who gave it away as well as to the one who has to do it', async () => {
+    ann.add('for-ben', { assignees: ['hex'] }); await both()
+    expect(ben.task('for-ben')).toMatchObject({ owner: 'banis', assignees: ['hex'] }); expect(ann.ids()).toEqual(['for-ben'])
+    expect(visibleTo(ann.state.tasks, 'banis').map(t => t.id)).toEqual(['for-ben'])
   })
   it('takes a task away from the partner when it turns personal, and gives it back when shared again', async () => {
     ann.add('t'); await both()
@@ -86,28 +92,6 @@ describe('bad connections', () => {
   it('sets an oversized item aside instead of blocking the rest', async () => {
     ann.add('huge', { description: 'x'.repeat(2_100_000) }); ann.add('small'); await both()
     expect(ann.tooLarge).toHaveLength(1); expect(ben.ids()).toEqual(['small']); expect(ann.ids()).toEqual(['huge', 'small'])
-  })
-})
-
-describe('moving between notebooks', () => {
-  it('brings a solo notebook along when joining', async () => {
-    const eve = await Person.start(pg, 'Eve'), dan = await Person.start(pg, 'Dan')
-    dan.add('private', { scope: 'personal' }); dan.add('open')
-    await dan.engine.move(() => rpc(pg, dan.uid, 'kl_join', { p_code: eve.engine.invite! }))
-    expect(dan.engine.seat).toBe('hex'); expect(dan.task('private')).toMatchObject({ owner: 'hex', assignees: ['hex'] })
-    await eve.sync(); expect(eve.ids()).toEqual(['open']); expect(dan.me.name).toBe('Dan')
-  })
-  it('notices a move made on another device and keeps what was written offline', async () => {
-    const eve = await Person.start(pg, 'Eve'), phone = await Person.start(pg, 'Dan'); phone.add('old', { scope: 'personal' }); await phone.sync()
-    const laptop = phone.reopen(); laptop.add('offline', { scope: 'personal' }); laptop.edit('old', { title: 'changed' })
-    await phone.engine.move(() => rpc(pg, phone.uid, 'kl_join', { p_code: eve.engine.invite! }))
-    await laptop.sync(); await phone.sync()
-    expect(phone.ids()).toEqual(['offline', 'old']); expect(phone.task('old')).toMatchObject({ title: 'changed', owner: 'hex' }); expect(phone.task('offline')!.owner).toBe('hex')
-  })
-  it('leaves with a copy, and nothing personal stays behind', async () => {
-    ann.add('ours'); ann.add('mine', { scope: 'personal' }); await both()
-    await ann.engine.move(() => rpc(pg, ann.uid, 'kl_leave')); await ben.sync()
-    expect(ann.ids()).toEqual(['mine', 'ours']); expect(ben.ids()).toEqual(['ours']); expect(ben.engine.seats).toEqual(['hex']); expect(ben.engine.invite).toBeTruthy()
   })
 })
 

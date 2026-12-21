@@ -2,13 +2,13 @@ import { useMemo, useState } from 'react'
 import { addDays, format, isToday, isTomorrow } from 'date-fns'
 import { useStore } from '@/store/useStore'
 import { IMG, USERS_META } from '@/lib/constants'
-import { mine, sharedOnly } from '@/lib/tasks'
-import { cn } from '@/lib/utils'
+import { whose, type Whose } from '@/lib/tasks'
 import { PageHero } from '@/components/kit/PageHero'
 import { Reveal, SectionTitle } from '@/components/kit'
 import { CalendarView, expand } from '@/components/views/CalendarView'
 import { useOpenTask } from '@/components/tasks/TaskBits'
 import { StatusDot, signalOf } from '@/components/tasks/StatusDot'
+import { WhoseFilter } from '@/components/tasks/Pick'
 
 export default function CalendarPage() {
   const me = useStore(s => s.currentUser)!
@@ -16,13 +16,8 @@ export default function CalendarPage() {
   const tasks = useStore(s => s.tasks)
   const events = useStore(s => s.events)
   const open = useOpenTask()
-  const [scope, setScope] = useState<'all' | 'mine' | 'shared'>('all')
-  const visible = useMemo(() => {
-    const m = mine(tasks, me)
-    if (scope === 'mine') return m.filter(t => t.scope === 'personal')
-    if (scope === 'shared') return sharedOnly(tasks)
-    return [...new Map([...m, ...sharedOnly(tasks)].map(t => [t.id, t])).values()]
-  }, [tasks, me, scope])
+  const [show, setShow] = useState<Whose>('all')
+  const visible = useMemo(() => whose(tasks, me, show), [tasks, me, show])
   const upcoming = expand(events.filter(e => e.owner === me || e.scope === 'shared'), new Date(), addDays(new Date(), 21)).slice(0, 8)
   const deadlines = visible.filter(t => t.status !== 'done' && t.dueDate && new Date(t.dueDate) > new Date() && new Date(t.dueDate) < addDays(new Date(), 10)).sort((a, b) => a.dueDate!.localeCompare(b.dueDate!)).slice(0, 6)
   const when = (iso: string) => { const d = new Date(iso); return isToday(d) ? 'Today' : isTomorrow(d) ? 'Tomorrow' : format(d, 'EEE d MMM') }
@@ -30,11 +25,7 @@ export default function CalendarPage() {
   return (
     <div>
       <PageHero variant="center" title="Calendar" kanji="暦" note="every hour has a name" img={IMG.tokyo_alley} imgClass="grade-warm">
-        <div className="flex justify-center gap-2" role="tablist" aria-label="Whose calendar">
-          {(['all', 'mine', 'shared'] as const).map(s => (
-            <button key={s} role="tab" aria-selected={scope === s} onClick={() => setScope(s)} className={cn('btn whitespace-nowrap max-sm:px-4', scope === s && 'btn-primary')}>{s === 'all' ? 'Everything' : s === 'mine' ? 'Only mine' : 'Shared'}</button>
-          ))}
-        </div>
+        <WhoseFilter value={show} onChange={setShow} className="mx-auto w-full sm:w-fit" />
       </PageHero>
       <div className="mx-auto grid max-w-[1400px] gap-10 px-5 pb-10 md:px-10 2xl:grid-cols-[1fr_340px]">
         <Reveal kind="blur"><CalendarView tasks={visible} /></Reveal>

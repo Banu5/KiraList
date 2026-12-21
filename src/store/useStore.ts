@@ -112,7 +112,7 @@ export const useStore = create<State>()(
 
         addTask: p => {
           const u = me()
-          const scope = p.scope ?? 'personal'
+          const scope = p.scope ?? 'shared'
           const task: Task = {
             id: uid('t'), description: '', priority: 'medium', status: 'todo', owner: u,
             assignees: p.assignees ?? [u], scope, category: 'Personal', tags: [], recurrence: 'none',
@@ -133,10 +133,11 @@ export const useStore = create<State>()(
           set(s => ({ tasks: s.tasks.map(t => (t.id === id ? { ...t, ...patch, updatedAt: now() } : t)) }))
           if (!before) return
           const u = me(); const o = other(u)
+          const scope = patch.scope ?? before.scope
           if (patch.assignees && !before.assignees.includes(o) && patch.assignees.includes(o)) {
             get().pushNotice(o, 'assigned', `${get().users[u].name} assigned you a task`, before.title, `/shared?task=${id}`)
-            log('task.assigned', `assigned "${before.title}" to ${get().users[o].name}`, before.scope, id)
-          } else if (msg) log('task.updated', msg, before.scope, id)
+            log('task.assigned', `assigned "${before.title}" to ${get().users[o].name}`, scope, id)
+          } else if (msg) log('task.updated', msg, scope, id)
         },
 
         completeTask: id => {

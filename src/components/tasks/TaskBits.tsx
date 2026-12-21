@@ -98,7 +98,7 @@ export function TaskRow({ task, showScope = false }: { task: Task; showScope?: b
       </div>
       <div className="flex shrink-0 items-center gap-3">
         {showScope && <span className="hidden lg:inline-flex"><ScopeTag scope={task.scope} owner={task.owner} /></span>}
-        <span className="hidden sm:inline-flex"><AvatarStack ids={task.assignees} size={28} /></span>
+        <AvatarStack ids={task.assignees} size={28} />
       </div>
     </div>
   )

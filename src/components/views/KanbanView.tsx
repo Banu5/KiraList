@@ -6,7 +6,7 @@ import { useUI } from '@/store/useUI'
 import { STATUS, STATUSES } from '@/lib/constants'
 import { byPriority } from '@/lib/tasks'
 import { cn } from '@/lib/utils'
-import type { Status, Task } from '@/types'
+import type { Scope, Status, Task, UserId } from '@/types'
 import { TaskCard, useSeal } from '@/components/tasks/TaskBits'
 
 function Draggable({ task }: { task: Task }) {
@@ -18,7 +18,9 @@ function Draggable({ task }: { task: Task }) {
   )
 }
 
-function Column({ status, tasks, scope, fill }: { status: Status; tasks: Task[]; scope: 'personal' | 'shared'; fill: boolean }) {
+type Preset = { scope?: Scope; assignees?: UserId[]; projectId?: string }
+
+function Column({ status, tasks, preset, fill }: { status: Status; tasks: Task[]; preset?: Preset; fill: boolean }) {
   const { setNodeRef, isOver } = useDroppable({ id: status })
   const openQuickAdd = useUI(s => s.openQuickAdd)
   const m = STATUS[status]
@@ -37,7 +39,7 @@ function Column({ status, tasks, scope, fill }: { status: Status; tasks: Task[];
           {tasks.length === 0 && <p className="grid flex-1 place-items-center py-10 text-center text-base font-medium text-bone-500">{isOver ? 'Drop it here' : 'No tasks'}</p>}
         </div>
         {status !== 'done' && (
-          <button onClick={() => openQuickAdd({ scope, status })} aria-label={`Add a task to ${m.label}`} className="m-3 mt-0 flex min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-xl border border-dashed border-white/10 text-base font-semibold text-bone-400 transition-colors hover:border-white/25 hover:text-bone-100">
+          <button onClick={() => openQuickAdd({ ...preset, status })} aria-label={`Add a task to ${m.label}`} className="m-3 mt-0 flex min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-xl border border-dashed border-white/10 text-base font-semibold text-bone-400 transition-colors hover:border-white/25 hover:text-bone-100">
             <Plus size={18} />Add a task
           </button>
         )}
@@ -49,8 +51,8 @@ function Column({ status, tasks, scope, fill }: { status: Status; tasks: Task[];
 
 const collide: CollisionDetection = args => { const p = pointerWithin(args); return p.length ? p : rectIntersection(args) }
 
-/** `fill` makes the board exactly as tall as its container on laptops, with each column scrolling on its own. */
-export function KanbanView({ tasks, scope = 'personal', fill = false }: { tasks: Task[]; scope?: 'personal' | 'shared'; fill?: boolean }) {
+/** `fill` makes the board exactly as tall as its container on laptops, with each column scrolling on its own. `preset` is what a task added from a column starts with. */
+export function KanbanView({ tasks, preset, fill = false }: { tasks: Task[]; preset?: Preset; fill?: boolean }) {
   const update = useStore(s => s.updateTask)
   const seal = useSeal()
   const [active, setActive] = useState<Task | null>(null)
@@ -73,7 +75,7 @@ export function KanbanView({ tasks, scope = 'personal', fill = false }: { tasks:
   return (
     <DndContext sensors={sensors} collisionDetection={collide} onDragStart={onStart} onDragEnd={onEnd} onDragCancel={() => setActive(null)}>
       <div className={cn('flex gap-4 overflow-x-auto pb-6', !active && 'snap-x snap-mandatory', fill ? '-mx-4 scroll-px-4 px-4 md:-mx-8 md:scroll-px-8 md:px-8 fit:mx-0 fit:h-full fit:snap-none fit:gap-3 fit:px-0 fit:pb-0 xl:gap-4' : '-mx-5 scroll-px-5 px-5 md:-mx-10 md:scroll-px-10 md:px-10 xl:snap-none xl:gap-5 xl:overflow-visible')} data-lenis-prevent-touch>
-        {STATUSES.map(s => <Column key={s} status={s} scope={scope} fill={fill} tasks={tasks.filter(t => t.status === s).sort(byPriority)} />)}
+        {STATUSES.map(s => <Column key={s} status={s} preset={preset} fill={fill} tasks={tasks.filter(t => t.status === s).sort(byPriority)} />)}
       </div>
       <DragOverlay dropAnimation={{ duration: 220, easing: 'cubic-bezier(0.22,1,0.36,1)' }}>
         {active && <div className="rotate-[2deg]"><TaskCard task={active} dragging /></div>}

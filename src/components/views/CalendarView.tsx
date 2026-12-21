@@ -10,7 +10,7 @@ import type { CalEvent, Task, Scope, Recurrence } from '@/types'
 import { Modal } from '@/components/kit'
 import { DateField } from '@/components/kit/DateField'
 import { useOpenTask } from '@/components/tasks/TaskBits'
-import { SIGNAL, StatusDot, StatusLegend, signalOf } from '@/components/tasks/StatusDot'
+import { Blink, SIGNAL, StatusDot, StatusLegend, signalOf } from '@/components/tasks/StatusDot'
 
 type Mode = 'month' | 'week' | 'day'
 export type Occ = CalEvent & { occ: string }
@@ -119,9 +119,10 @@ function TaskChip({ t }: { t: Task }) {
   const { color, label } = SIGNAL[sig]
   return (
     <button draggable onDragStart={e => e.dataTransfer.setData('text/task', t.id)} onClick={e => { e.stopPropagation(); openTask(t.id) }}
-      className={cn('cv-item flex min-h-[30px] w-full items-center gap-2 overflow-hidden rounded-lg border px-2 text-left text-[15px] font-semibold text-bone-50 transition-[filter,translate] duration-200 hover:-translate-y-px hover:brightness-125', sig === 'done' && 'opacity-55')}
-      style={{ borderColor: `${color}55`, background: `${color}18` }} title={`${t.title}. ${label}, ${PRIORITY[t.priority].label} priority`}>
-      <StatusDot s={sig} /><span className={cn('truncate', sig === 'done' && 'line-through')}>{t.title}</span><span className="sr-only">, {label}</span>
+      className="cv-item relative flex min-h-[30px] w-full items-center gap-2 overflow-hidden rounded-lg border px-2 text-left text-[15px] font-semibold text-bone-50 transition-[filter,translate] duration-200 hover:-translate-y-px hover:brightness-125"
+      style={{ borderColor: `${color}55`, background: `${color}14` }} title={`${t.title}. ${label}, ${PRIORITY[t.priority].label} priority`}>
+      <Blink className="st-wash" style={{ color }} />
+      <StatusDot s={sig} blink /><span className={cn('relative truncate', sig === 'done' && 'text-bone-300 line-through')}>{t.title}</span><span className="sr-only">, {label}</span>
     </button>
   )
 }
@@ -232,7 +233,7 @@ export function CalendarView({ tasks, withEvents = true, initialMode = 'month' }
                       {dt.slice(0, Math.max(0, 3 - Math.min(2, de.length))).map(t => <TaskChip key={t.id} t={t} />)}
                       {items > 3 && <button onClick={e => { e.stopPropagation(); setCursor(d); setMode('day') }} className="px-2 text-sm font-semibold text-bone-400 hover:text-bone-100">{items - 3} more</button>}
                     </div>
-                    {items > 0 && <div className="flex flex-wrap gap-1 px-1 md:hidden">{de.slice(0, 3).map(e => <span key={e.occ} className="h-2 w-2 rounded-full" style={{ background: evColor(e) }} />)}{dt.slice(0, 3).map(t => <StatusDot key={t.id} s={signalOf(t)} className="st-small" />)}</div>}
+                    {items > 0 && <div className="flex flex-wrap gap-1 px-1 md:hidden">{de.slice(0, 3).map(e => <span key={e.occ} className="h-2 w-2 rounded-full" style={{ background: evColor(e) }} />)}{dt.slice(0, 3).map(t => <StatusDot key={t.id} s={signalOf(t)} blink className="st-small" />)}</div>}
                   </div>
                 )
               })}
@@ -288,7 +289,7 @@ export function CalendarView({ tasks, withEvents = true, initialMode = 'month' }
                         if (top < 0) return null
                         return (
                           <button key={t.id} onClick={() => openTask(t.id)} className="cv-item absolute right-1 flex max-w-[92%] items-center gap-2 overflow-hidden rounded-full bg-ink-800 py-1 pl-3 pr-3 text-[15px] font-semibold text-bone-100 ring-1 ring-white/15 hover:ring-white/40" style={{ top: top - 14 }} title={`${t.title}. ${SIGNAL[signalOf(t)].label}, ${PRIORITY[t.priority].label} priority`}>
-                            <StatusDot s={signalOf(t)} /><span className={cn('truncate', t.status === 'done' && 'text-bone-400 line-through')}>{t.title}</span>
+                            <StatusDot s={signalOf(t)} blink /><span className={cn('truncate', t.status === 'done' && 'text-bone-400 line-through')}>{t.title}</span>
                           </button>
                         )
                       })}

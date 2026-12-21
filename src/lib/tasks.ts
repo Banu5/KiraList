@@ -18,10 +18,21 @@ export function dueLabel(iso?: string) {
   return format(d, 'd MMM')
 }
 
-/** Tasks visible in a user's personal list: owned personal tasks plus anything assigned to them */
+/** What someone has to do: their personal tasks plus anything assigned to them */
 export const mine = (tasks: Task[], u: UserId) => tasks.filter(t => (t.scope === 'personal' && t.owner === u) || (t.scope === 'shared' && t.assignees.includes(u)))
-export const personalOnly = (tasks: Task[], u: UserId) => tasks.filter(t => t.scope === 'personal' && t.owner === u)
+/** What someone can see: every shared task, whoever it is assigned to, and their own personal ones */
+export const visibleTo = (tasks: Task[], u: UserId) => tasks.filter(t => t.scope === 'shared' || t.owner === u)
 export const sharedOnly = (tasks: Task[]) => tasks.filter(t => t.scope === 'shared')
+
+/** The choices on every page that shows tasks of both people */
+export type Whose = 'all' | 'mine' | 'theirs' | 'personal'
+export const whose = (tasks: Task[], me: UserId, w: Whose) => {
+  const seen = visibleTo(tasks, me)
+  if (w === 'mine') return seen.filter(t => t.assignees.includes(me))
+  if (w === 'theirs') return seen.filter(t => t.assignees.some(a => a !== me))
+  if (w === 'personal') return seen.filter(t => t.scope === 'personal')
+  return seen
+}
 
 export const byPriority = (a: Task, b: Task) => PRIORITY[b.priority].rank - PRIORITY[a.priority].rank
 export const byDue = (a: Task, b: Task) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999')

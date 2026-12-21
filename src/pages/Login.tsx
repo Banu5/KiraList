@@ -1,22 +1,53 @@
-import { useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useStore } from '@/store/useStore'
 import { gsap, useGSAP, SplitText, reducedMotion } from '@/lib/gsap'
 import { USERS_META } from '@/lib/constants'
-import type { UserId } from '@/types'
+import type { User, UserId } from '@/types'
 import { Scene, sceneParallax } from '@/components/brand/Scene'
 import { Sigil } from '@/components/brand/Logo'
 import VariableProximity from '@/components/bits/VariableProximity'
 import CircularText from '@/components/bits/CircularText'
 import { MASK_BLOT, PORTRAIT } from '@/lib/asset'
 import { CLOUD_ON } from '@/cloud/config'
-import { goAccount } from '@/cloud/useCloud'
+import { explain, readDoor, type Door } from '@/cloud/useCloud'
+import { pendingInvite } from '@/cloud/invite'
+import { SeatDoor } from '@/components/account/SeatDoor'
+import { cn } from '@/lib/utils'
 
+function Portrait({ u, user, lit = false, className }: { u: UserId; user: User; lit?: boolean; className?: string }) {
+  const m = USERS_META[u], p = user.portrait
+  return (
+    <span className={cn('relative grid shrink-0 place-items-center rounded-full border-2 bg-ink-900/80 backdrop-blur-md', className)} style={{ borderColor: `${m.color}aa`, boxShadow: `0 30px 70px -30px ${m.color}` }}>
+      <span className="pointer-events-none absolute inset-0 rounded-full opacity-0 transition-opacity duration-500 group-hover:opacity-100" style={{ background: `radial-gradient(circle at 50% 40%, ${m.color}40, transparent 70%)` }} />
+      {user.avatar
+        ? <img src={user.avatar} alt="" className="h-full w-full rounded-full object-cover" />
+        : p
+          ? <span aria-hidden className="relative block h-[62%] w-[62%] transition-colors duration-500" style={{ background: lit ? m.soft : '#f4efe5', WebkitMaskImage: `url(${PORTRAIT[p]})`, maskImage: `url(${PORTRAIT[p]})`, WebkitMaskSize: 'contain', maskSize: 'contain', WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat', WebkitMaskPosition: 'center', maskPosition: 'center' }} />
+          : <span className="t-jp text-6xl" style={{ color: m.soft }}>{user.sigil}</span>}
+    </span>
+  )
+}
+
+/** The front door: Banis or Hex. With sync on, whoever is picked then enters their password. */
 export default function Login() {
   const users = useStore(s => s.users)
   const login = useStore(s => s.login)
   const root = useRef<HTMLDivElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const [chosen, setChosen] = useState<UserId | null>(null)
+  const [pick, setPick] = useState<UserId | null>(null)
+  const [door, setDoor] = useState<Door | null>(null)
+  const [trouble, setTrouble] = useState('')
+  const look = useCallback(() => {
+    setTrouble('')
+    readDoor().then(d => {
+      setDoor(d)
+      // whoever opens an invite link goes straight to choosing a password
+      if (pendingInvite() && d.banis === 'taken' && d.hex === 'free') setPick('hex')
+      if (pendingInvite() && d.hex === 'taken' && d.banis === 'free') setPick('banis')
+    }, e => setTrouble(explain(e)))
+  }, [])
+  useEffect(() => { if (CLOUD_ON) look() }, [look])
 
   useGSAP(() => {
     if (reducedMotion()) return
@@ -40,6 +71,7 @@ export default function Login() {
   }
 
   const choose = (u: UserId, el: HTMLElement) => {
+    if (CLOUD_ON) { setPick(u); return }
     if (chosen) return
     setChosen(u)
     document.documentElement.dataset.user = u
@@ -72,12 +104,12 @@ export default function Login() {
           </div>
         </div>
         <p className="lg-tag t-hand mt-2 text-4xl md:text-5xl" style={{ color: 'var(--color-blood-400)' }}>Write your fate.</p>
+        {pick ? <SeatDoor key={pick} seat={pick} users={users} state={door?.[pick]} trouble={trouble} reload={look} onBack={() => setPick(null)} portrait={<Portrait u={pick} user={users[pick]} className="h-20 w-20 sm:h-28 sm:w-28" />} /> : <>
         <p className="lg-q t-serif mt-10 text-center text-2xl italic text-bone-200 md:text-3xl">Who is writing tonight?</p>
 
         <div className="mt-12 flex w-full max-w-3xl items-start justify-center gap-10 sm:gap-20" style={{ perspective: '1200px' }}>
           {(['banis', 'hex'] as UserId[]).map(u => {
             const m = USERS_META[u]
-            const p = users[u].portrait
             return (
               <button
                 key={u}
@@ -87,15 +119,7 @@ export default function Login() {
                 aria-label={`Continue as ${users[u].name}`}
                 className="lg-card group relative flex flex-col items-center outline-none"
               >
-                <span className="relative grid h-36 w-36 place-items-center rounded-full border-2 bg-ink-900/80 backdrop-blur-md transition-[transform,box-shadow,border-color] duration-500 ease-[var(--ease-ink)] group-hover:-translate-y-2 group-hover:scale-105 group-focus-visible:-translate-y-2 sm:h-48 sm:w-48"
-                  style={{ borderColor: `${m.color}aa`, boxShadow: `0 30px 70px -30px ${m.color}` }}>
-                  <span className="pointer-events-none absolute inset-0 rounded-full opacity-0 transition-opacity duration-500 group-hover:opacity-100" style={{ background: `radial-gradient(circle at 50% 40%, ${m.color}40, transparent 70%)` }} />
-                  {users[u].avatar
-                    ? <img src={users[u].avatar} alt="" className="h-full w-full rounded-full object-cover" />
-                    : p
-                      ? <span aria-hidden className="relative block h-[62%] w-[62%] transition-colors duration-500" style={{ background: chosen === u ? m.soft : '#f4efe5', WebkitMaskImage: `url(${PORTRAIT[p]})`, maskImage: `url(${PORTRAIT[p]})`, WebkitMaskSize: 'contain', maskSize: 'contain', WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat', WebkitMaskPosition: 'center', maskPosition: 'center' }} />
-                      : <span className="t-jp text-6xl" style={{ color: m.soft }}>{users[u].sigil}</span>}
-                </span>
+                <Portrait u={u} user={users[u]} lit={chosen === u} className="h-36 w-36 transition-[transform,box-shadow,border-color] duration-500 ease-[var(--ease-ink)] group-hover:-translate-y-2 group-hover:scale-105 group-focus-visible:-translate-y-2 sm:h-48 sm:w-48" />
                 <span className="t-gothic mt-5 text-4xl text-bone-50 transition-colors duration-300 sm:text-5xl">{users[u].name}</span>
                 <span className="mt-2 h-[2px] w-0 rounded-full transition-all duration-500 group-hover:w-16" style={{ background: m.color }} />
                 {chosen === u && <span className="lg-written t-hand absolute -bottom-12 text-3xl opacity-0" style={{ color: m.soft }}>welcome back</span>}
@@ -103,9 +127,8 @@ export default function Login() {
             )
           })}
         </div>
-        <p className="lg-foot mt-12 text-center text-base text-bone-500">A private notebook for two. Nothing here leaves this device.
-          {CLOUD_ON && <><br /><button onClick={goAccount} className="ink-link mt-1 font-semibold text-bone-200 hover:text-bone-50">Sign in to sync with an account</button></>}
-        </p>
+        <p className="lg-foot mt-9 text-center text-base text-bone-500">A private notebook for two.{!CLOUD_ON && ' Nothing here leaves this device.'}</p>
+        </>}
       </div>
 
       <div className="lg-blot pointer-events-none fixed z-50 h-[1px] w-[1px] opacity-0" style={{ '--s': '0vmax', WebkitMaskImage: `url(${MASK_BLOT})`, maskImage: `url(${MASK_BLOT})`, WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat', WebkitMaskPosition: 'center', maskPosition: 'center', WebkitMaskSize: 'var(--s)', maskSize: 'var(--s)', width: '400vmax', height: '400vmax', transform: 'translate(-50%,-50%)' } as React.CSSProperties} />

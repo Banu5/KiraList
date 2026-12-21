@@ -5,7 +5,7 @@ import { format, formatDistanceToNow } from 'date-fns'
 import { Play, Pause, Trash2, Crosshair, Paperclip, Send, Plus, X, FileText, Clock, Bell, Repeat, Tag, CalendarClock } from 'lucide-react'
 import { useStore, other } from '@/store/useStore'
 import { useUI } from '@/store/useUI'
-import { CATEGORIES, PRIORITIES, STATUSES, STATUS, USERS_META } from '@/lib/constants'
+import { CATEGORIES, categoryName, PRIORITIES, STATUSES, STATUS, USERS_META } from '@/lib/constants'
 import { fmtMins, trackedMinutes, isOverdue } from '@/lib/tasks'
 import { uid } from '@/data/seed'
 import { cn } from '@/lib/utils'
@@ -13,6 +13,7 @@ import { gsap } from '@/lib/gsap'
 import type { Task, UserId } from '@/types'
 import { Avatar, InkCheck, PriorityTag, Sheet } from '@/components/kit'
 import { DateField } from '@/components/kit/DateField'
+import { AssignPick, VisibilityPick } from '@/components/tasks/Pick'
 import { useSeal } from './TaskBits'
 
 const toLocal = (iso?: string) => (iso ? format(new Date(iso), "yyyy-MM-dd'T'HH:mm") : '')
@@ -72,13 +73,6 @@ function Body({ task }: { task: Task }) {
     })))
     set({ attachments: [...task.attachments, ...list] })
     toast({ kind: 'info', title: `${list.length} file${list.length > 1 ? 's' : ''} attached`, body: task.title })
-  }
-
-  const toggleAssignee = (u: UserId) => {
-    const has = task.assignees.includes(u)
-    const next = has ? task.assignees.filter(x => x !== u) : [...task.assignees, u]
-    if (!next.length) return
-    update(task.id, { assignees: next, scope: next.length > 1 || next[0] !== task.owner ? 'shared' : task.scope })
   }
 
   return (
@@ -148,25 +142,8 @@ function Body({ task }: { task: Task }) {
             ))}
           </div>
         </div>
-        <div>
-          <span className="label">Assigned to</span>
-          <div className="flex gap-2">
-            {(['banis', 'hex'] as UserId[]).map(u => (
-              <button key={u} onClick={() => toggleAssignee(u)} className={cn('flex min-h-[52px] flex-1 items-center gap-3 rounded-xl border px-3 transition-all', task.assignees.includes(u) ? 'border-white/30 bg-white/[0.06]' : 'border-white/10 opacity-60 hover:opacity-100')}>
-                <Avatar id={u} size={32} /><span className="font-semibold">{users[u].name}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-        <div>
-          <span className="label">Visibility</span>
-          <div className="grid grid-cols-2 gap-2">
-            {(['personal', 'shared'] as const).map(s => (
-              <button key={s} onClick={() => set({ scope: s, assignees: s === 'shared' ? Array.from(new Set([...task.assignees])) : [task.owner] })}
-                className={cn('min-h-[52px] rounded-xl border text-sm font-semibold capitalize transition-all', task.scope === s ? 'border-white/30 bg-white/[0.06] text-bone-50' : 'border-white/10 text-bone-300 hover:border-white/25')}>{s}</button>
-            ))}
-          </div>
-        </div>
+        <AssignPick value={task.assignees} onChange={next => update(task.id, { assignees: next, scope: next.some(u => u !== task.owner) ? 'shared' : task.scope })} />
+        <VisibilityPick value={task.scope} onChange={s => set(s === 'personal' ? { scope: s, assignees: [task.owner] } : { scope: s })} />
         <div><span className="label inline-flex items-center gap-2"><CalendarClock size={16} />Start</span><DateField label="Start" time value={toLocal(task.startDate)} onChange={v => set({ startDate: fromLocal(v) })} placeholder="No start date" /></div>
         <div><span className="label inline-flex items-center gap-2"><Clock size={16} />Deadline</span><DateField label="Deadline" time value={toLocal(task.dueDate)} onChange={v => set({ dueDate: fromLocal(v) })} placeholder="No deadline" /></div>
         <label><span className="label">Project</span>
@@ -177,7 +154,7 @@ function Body({ task }: { task: Task }) {
         </label>
         <label><span className="label">Category</span>
           <select className="field" value={task.category} onChange={e => set({ category: e.target.value })}>
-            {CATEGORIES.map(c => <option key={c}>{c}</option>)}
+            {CATEGORIES.map(c => <option key={c} value={c}>{categoryName(c)}</option>)}
           </select>
         </label>
         <label><span className="label inline-flex items-center gap-2"><Repeat size={16} />Repeats</span>
